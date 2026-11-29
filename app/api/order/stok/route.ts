@@ -152,6 +152,7 @@ export async function POST(req: Request) {
         const r = await buatBahan({
           nama: String(b.nama ?? ""),
           satuan: String(b.satuan ?? ""),
+          kategori: String(b.kategori ?? "Lainnya"),
           harga_satuan: Number(b.harga_satuan ?? 0),
           stok_minimum: Number(b.stok_minimum ?? 0),
           stok_awal: Number(b.stok_awal ?? 0),
@@ -163,7 +164,7 @@ export async function POST(req: Request) {
         const id = Number(b.id);
         if (!Number.isFinite(id)) return salah("id bahan wajib diisi.");
         const patch: Record<string, unknown> = {};
-        for (const k of ["nama", "satuan", "stok_minimum", "aktif", "catatan"] as const) {
+        for (const k of ["nama", "satuan", "kategori", "stok_minimum", "aktif", "catatan"] as const) {
           if (b[k] !== undefined) patch[k] = b[k];
         }
         const r = await ubahBahan(id, patch);

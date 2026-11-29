@@ -32,6 +32,7 @@ type Bahan = {
   id: number;
   nama: string;
   satuan: string;
+  kategori: string;
   harga_satuan: number;
   stok_minimum: number;
   aktif: boolean;
@@ -91,6 +92,17 @@ type Gerakan = {
 
 type Bagian = "bahan" | "resep" | "catat" | "hpp";
 
+const KATEGORI_BAHAN = [
+  "Daging & protein",
+  "Sayuran",
+  "Bumbu",
+  "Karbohidrat",
+  "Susu & telur",
+  "Minyak & saus",
+  "Minuman",
+  "Lainnya",
+] as const;
+
 const LABEL_JENIS: Record<string, string> = {
   beli: "Beli",
   pakai: "Terpakai",
@@ -99,8 +111,8 @@ const LABEL_JENIS: Record<string, string> = {
   buang: "Dibuang",
 };
 
-export function TabStok() {
-  const [bagian, setBagian] = useState<Bagian>("bahan");
+export function TabStok({ menuIdAwal = null }: { menuIdAwal?: number | null }) {
+  const [bagian, setBagian] = useState<Bagian>(menuIdAwal ? "resep" : "bahan");
 
   return (
     <div className="grid gap-4 p-4 sm:p-6">
@@ -131,7 +143,7 @@ export function TabStok() {
       </div>
 
       {bagian === "bahan" && <BagianBahan />}
-      {bagian === "resep" && <BagianResep />}
+      {bagian === "resep" && <BagianResep menuIdAwal={menuIdAwal} />}
       {bagian === "catat" && <BagianCatat />}
       {bagian === "hpp" && <BagianHpp />}
     </div>
@@ -147,6 +159,8 @@ function BagianBahan() {
   const [pesan, setPesan] = useState("");
   const [sibuk, setSibuk] = useState(false);
   const [formBuka, setFormBuka] = useState(false);
+  const [cari, setCari] = useState("");
+  const [kategoriSibuk, setKategoriSibuk] = useState<number | null>(null);
 
   const muat = useCallback(async () => {
     setPesan("");
@@ -167,22 +181,55 @@ function BagianBahan() {
     muat();
   }, [muat]);
 
-  const perlu = useMemo(() => (bahan ?? []).filter((b) => b.status !== "cukup"), [bahan]);
-  /*
-    "Belum dicatat" ≠ "perlu dipesan". Bahan yang belum pernah punya gerakan
-    stok memang harus diisi, tetapi mencampurnya dengan yang benar-benar
-    kritis membuat peringatan merah berisi 100 baris pada hari pertama —
-    dan peringatan yang selalu menyala berhenti dibaca.
-  */
-  const belumDicatat = useMemo(
-    () => perlu.filter((b) => b.status === "belum_dicatat"),
-    [perlu],
+  const bahanTersaring = useMemo(() => {
+    const q = cari.trim().toLocaleLowerCase("id-ID");
+    return (bahan ?? []).filter(
+      (b) => !q || b.nama.toLocaleLowerCase("id-ID").includes(q) || (b.kategori ?? "Lainnya").toLocaleLowerCase("id-ID").includes(q),
+    );
+  }, [bahan, cari]);
+  const hampirHabis = useMemo(
+    () => bahanTersaring.filter((b) => b.aktif && b.status === "kritis"),
+    [bahanTersaring],
   );
-  const perluNyata = useMemo(
-    () => perlu.filter((b) => b.status !== "belum_dicatat"),
-    [perlu],
+  const habis = useMemo(
+    () => bahanTersaring.filter((b) => b.aktif && b.status === "habis"),
+    [bahanTersaring],
+  );
+  const belumDicatat = useMemo(
+    () => bahanTersaring.filter((b) => b.aktif && b.status === "belum_dicatat"),
+    [bahanTersaring],
+  );
+  const kelompokKategori = useMemo(
+    () =>
+      KATEGORI_BAHAN.map((kategori) => ({
+        kategori,
+        bahan: bahanTersaring.filter((b) => (b.kategori || "Lainnya") === kategori),
+      })).filter((kelompok) => kelompok.bahan.length > 0),
+    [bahanTersaring],
   );
   const nilaiTotal = useMemo(() => (bahan ?? []).reduce((n, b) => n + b.nilai, 0), [bahan]);
+
+  const ubahKategori = async (b: Bahan, kategori: string) => {
+    setKategoriSibuk(b.id);
+    setPesan("");
+    try {
+      const r = await fetch("/api/order/stok", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ aksi: "ubah_bahan", id: b.id, kategori }),
+      });
+      const j = await r.json();
+      if (!r.ok) {
+        setPesan(j.pesan ?? "Kategori bahan gagal diperbarui.");
+        return;
+      }
+      setBahan((daftar) => (daftar ?? []).map((item) => item.id === b.id ? { ...item, kategori } : item));
+    } catch {
+      setPesan("Koneksi terputus. Kategori bahan belum diperbarui.");
+    } finally {
+      setKategoriSibuk(null);
+    }
+  };
 
   return (
     <div className="grid gap-3">
@@ -211,20 +258,39 @@ function BagianBahan() {
         />
       )}
 
-      {/*
-        Peringatan "perlu dipesan" ditaruh di ATAS daftar, bukan di tab
-        terpisah. Kalau harus diklik dulu, kasir baru tahu bahan habis
-        setelah membuka tab yang tidak pernah ia buka.
-      */}
-      {perluNyata.length > 0 && (
-        <div className="rounded-[0.625rem] border border-sela-200 bg-sela-50 px-3 py-2">
-          <p className="text-[0.75rem] font-extrabold text-sela-800">
-            Perlu dipesan ({perluNyata.length})
+      {bahan && bahan.length > 0 && (
+        <label className="flex h-10 items-center gap-2 rounded-[0.625rem] border border-bersih-200 bg-bersih-0 px-3">
+          <span className="text-tinta-400" aria-hidden="true">⌕</span>
+          <span className="sr-only">Cari bahan</span>
+          <input
+            value={cari}
+            onChange={(e) => setCari(e.target.value)}
+            placeholder="Cari nama atau kategori bahan…"
+            className="w-full bg-transparent text-[0.8125rem] outline-none"
+          />
+        </label>
+      )}
+
+      {bahan && bahan.length > 0 && (
+        <section className="rounded-[0.875rem] border border-amber-200 bg-amber-50 p-3">
+          <h3 className="text-[0.75rem] font-extrabold text-amber-900">Hampir habis · {hampirHabis.length}</h3>
+          <p className="mt-1 text-[0.75rem] leading-snug text-amber-900">
+            {hampirHabis.length > 0
+              ? hampirHabis.map((b) => `${b.nama} (${fmt(b.stok)} ${b.satuan})`).join(" · ")
+              : "Tidak ada bahan yang hampir habis."}
           </p>
-          <p className="mt-0.5 text-[0.75rem] leading-snug text-sela-800">
-            {perluNyata.map((b) => `${b.nama} (${fmt(b.stok)} ${b.satuan})`).join(" · ")}
+        </section>
+      )}
+
+      {bahan && bahan.length > 0 && (
+        <section className="rounded-[0.875rem] border border-sela-200 bg-sela-50 p-3">
+          <h3 className="text-[0.75rem] font-extrabold text-sela-800">Habis · {habis.length}</h3>
+          <p className="mt-1 text-[0.75rem] leading-snug text-sela-800">
+            {habis.length > 0
+              ? habis.map((b) => `${b.nama} (${fmt(b.stok)} ${b.satuan})`).join(" · ")
+              : "Tidak ada bahan yang habis."}
           </p>
-        </div>
+        </section>
       )}
 
       {belumDicatat.length > 0 && (
@@ -234,7 +300,7 @@ function BagianBahan() {
           </p>
           <p className="mt-0.5 text-[0.75rem] leading-snug text-tinta-500">
             Belum ada pembelian atau opname untuk bahan ini, jadi saldonya belum diketahui —
-            bukan berarti habis. Catat lewat pembelian supplier atau opname.
+            bukan berarti habis.
           </p>
         </div>
       )}
@@ -246,38 +312,58 @@ function BagianBahan() {
         />
       )}
 
-      {bahan && bahan.length > 0 && (
-        <ul className="divide-y divide-bersih-200 overflow-hidden rounded-[0.875rem] border border-bersih-200 bg-bersih-0">
-          {bahan.map((b) => (
-            <li key={b.id} className="flex items-center gap-2 px-3 py-2">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-baseline gap-2">
-                  <p className="truncate text-[0.8125rem] font-bold text-tinta-900">{b.nama}</p>
-                  <span
-                    className={[
-                      "shrink-0 rounded px-1 py-px text-[0.5625rem] font-extrabold uppercase",
-                      b.status === "habis"
-                        ? "bg-sela-700 text-white"
-                        : b.status === "kritis"
-                          ? "bg-sela-50 text-sela-800"
-                          : b.status === "belum_dicatat"
-                            ? "bg-bersih-200 text-tinta-700"
-                            : "bg-daun-100 text-forest-700",
-                    ].join(" ")}
-                  >
-                    {b.status === "belum_dicatat" ? "belum dicatat" : b.status}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-[0.6875rem] text-tinta-500">
-                  {fmt(b.stok)} {b.satuan} · {rupiah(b.harga_satuan)}/{b.satuan} · min{" "}
-                  {fmt(b.stok_minimum)}
-                </p>
-              </div>
-              <OpnameKecil bahan={b} onSelesai={muat} onSibuk={setSibuk} sibuk={sibuk} />
-            </li>
-          ))}
-        </ul>
+      {bahan && bahan.length > 0 && bahanTersaring.length === 0 && (
+        <KotakKosong judul="Bahan tidak ditemukan" isi="Coba kata pencarian lain." />
       )}
+
+      {kelompokKategori.map(({ kategori, bahan: daftar }) => (
+        <section key={kategori} className="overflow-hidden rounded-[0.875rem] border border-bersih-200 bg-bersih-0">
+          <h3 className="border-b border-bersih-200 bg-bersih-50 px-3 py-2 text-[0.75rem] font-extrabold text-tinta-800">
+            {kategori} <span className="font-medium text-tinta-500">· {daftar.length}</span>
+          </h3>
+          <ul className="divide-y divide-bersih-200">
+            {daftar.map((b) => (
+              <li key={b.id} className="flex items-center gap-2 px-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline gap-2">
+                    <p className="truncate text-[0.8125rem] font-bold text-tinta-900">{b.nama}</p>
+                    <span
+                      className={[
+                        "shrink-0 rounded px-1 py-px text-[0.5625rem] font-extrabold uppercase",
+                        b.status === "habis"
+                          ? "bg-sela-700 text-white"
+                          : b.status === "kritis"
+                            ? "bg-amber-100 text-amber-900"
+                            : b.status === "belum_dicatat"
+                              ? "bg-bersih-200 text-tinta-700"
+                              : "bg-daun-100 text-forest-700",
+                      ].join(" ")}
+                    >
+                      {b.status === "belum_dicatat" ? "belum dicatat" : b.status}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[0.6875rem] text-tinta-500">
+                    {fmt(b.stok)} {b.satuan} · {rupiah(b.harga_satuan)}/{b.satuan} · min {fmt(b.stok_minimum)}
+                  </p>
+                  <label className="mt-1 inline-flex items-center gap-1.5 text-[0.625rem] text-tinta-500">
+                    Kategori
+                    <select
+                      aria-label={`Kategori ${b.nama}`}
+                      value={b.kategori || "Lainnya"}
+                      disabled={kategoriSibuk === b.id}
+                      onChange={(e) => ubahKategori(b, e.target.value)}
+                      className="rounded border border-bersih-200 bg-white px-1.5 py-1 text-[0.6875rem] text-tinta-800 disabled:opacity-60"
+                    >
+                      {KATEGORI_BAHAN.map((pilihan) => <option key={pilihan} value={pilihan}>{pilihan}</option>)}
+                    </select>
+                  </label>
+                </div>
+                <OpnameKecil bahan={b} onSelesai={muat} onSibuk={setSibuk} sibuk={sibuk} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }
@@ -291,6 +377,7 @@ function FormBahan({
 }) {
   const [nama, setNama] = useState("");
   const [satuan, setSatuan] = useState("gram");
+  const [kategori, setKategori] = useState<string>("Lainnya");
   const [harga, setHarga] = useState("");
   const [minimum, setMinimum] = useState("");
   const [awal, setAwal] = useState("");
@@ -311,6 +398,7 @@ function FormBahan({
           aksi: "bahan",
           nama,
           satuan,
+          kategori,
           harga_satuan: Number(harga) || 0,
           stok_minimum: Number(minimum) || 0,
           stok_awal: Number(awal) || 0,
@@ -335,6 +423,16 @@ function FormBahan({
       <div className="grid grid-cols-2 gap-2">
         <Isian label="Nama bahan" nilai={nama} ubah={setNama} tempat="Cabai merah" lebar />
         <Isian label="Satuan" nilai={satuan} ubah={setSatuan} tempat="gram / ml / pcs" />
+        <label className="grid min-w-0 gap-1 text-[0.6875rem] font-semibold text-tinta-700">
+          Kategori
+          <select
+            value={kategori}
+            onChange={(e) => setKategori(e.target.value)}
+            className="h-10 min-w-0 rounded-[0.625rem] border border-bersih-200 bg-bersih-0 px-2 text-[0.8125rem] font-normal outline-none focus:border-forest-500"
+          >
+            {KATEGORI_BAHAN.map((pilihan) => <option key={pilihan} value={pilihan}>{pilihan}</option>)}
+          </select>
+        </label>
         <Isian label="Harga / satuan" nilai={harga} ubah={setHarga} tempat="120" angka />
         <Isian label="Stok minimum" nilai={minimum} ubah={setMinimum} tempat="500" angka />
         <Isian label="Stok awal" nilai={awal} ubah={setAwal} tempat="1000" angka />
@@ -445,13 +543,13 @@ function OpnameKecil({
 // Resep
 // ─────────────────────────────────────────────────────────────────────
 
-function BagianResep() {
+function BagianResep({ menuIdAwal = null }: { menuIdAwal?: number | null }) {
   const [menu, setMenu] = useState<{ id: number; nama: string; harga: number; hpp: number }[] | null>(
     null,
   );
   const [bahan, setBahan] = useState<Bahan[]>([]);
   const [cari, setCari] = useState("");
-  const [dipilih, setDipilih] = useState<number | null>(null);
+  const [dipilih, setDipilih] = useState<number | null>(menuIdAwal);
   const [pesan, setPesan] = useState("");
 
   const muat = useCallback(async () => {

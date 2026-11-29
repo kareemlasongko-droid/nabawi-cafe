@@ -47,6 +47,7 @@ export type Bahan = {
   id: number;
   nama: string;
   satuan: string;
+  kategori: string;
   harga_satuan: number;
   stok_minimum: number;
   aktif: boolean;
@@ -70,6 +71,17 @@ type Gerakan = {
 // ─────────────────────────────────────────────────────────────────────
 // Bahan & saldo
 // ─────────────────────────────────────────────────────────────────────
+
+const KATEGORI_BAHAN_VALID = new Set([
+  "Daging & protein",
+  "Sayuran",
+  "Bumbu",
+  "Karbohidrat",
+  "Susu & telur",
+  "Minyak & saus",
+  "Minuman",
+  "Lainnya",
+]);
 
 /**
  * Saldo stok seluruh bahan.
@@ -132,6 +144,7 @@ export async function bahanPerluDipesan(): Promise<Hasil<BahanDenganSaldo[]>> {
 export async function buatBahan(masuk: {
   nama: string;
   satuan: string;
+  kategori?: string;
   harga_satuan: number;
   stok_minimum?: number;
   stok_awal?: number;
@@ -159,6 +172,7 @@ export async function buatBahan(masuk: {
     body: {
       nama,
       satuan,
+      kategori: KATEGORI_BAHAN_VALID.has(masuk.kategori ?? "Lainnya") ? masuk.kategori ?? "Lainnya" : "Lainnya",
       harga_satuan: rp(masuk.harga_satuan),
       stok_minimum: Number(masuk.stok_minimum ?? 0) || 0,
     },
@@ -193,7 +207,7 @@ export async function buatBahan(masuk: {
 
 export async function ubahBahan(
   id: number,
-  patch: Partial<Pick<Bahan, "nama" | "satuan" | "stok_minimum" | "aktif" | "catatan">>,
+  patch: Partial<Pick<Bahan, "nama" | "satuan" | "kategori" | "stok_minimum" | "aktif" | "catatan">>,
 ): Promise<Hasil<Bahan>> {
   /*
     `harga_satuan` SENGAJA tidak bisa diubah langsung.
@@ -208,6 +222,9 @@ export async function ubahBahan(
     Untuk mengoreksi harga karena salah input, pakai pembelian koreksi.
   */
   if (!Object.keys(patch).length) return { ok: false, pesan: "Tidak ada yang diubah." };
+  if (patch.kategori !== undefined && !KATEGORI_BAHAN_VALID.has(patch.kategori)) {
+    return { ok: false, pesan: "Kategori bahan tidak dikenal." };
+  }
   const r = await db<Bahan[]>("bahan", {
     method: "PATCH",
     prefer: "return=representation",
