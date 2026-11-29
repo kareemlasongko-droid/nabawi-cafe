@@ -75,6 +75,7 @@ export function PortalAdmin({
   const [galat, setGalat] = useState(galatAwal);
   const [tab, setTab] = useState<"menu" | "biaya" | "jam" | "meja" | "penjualan" | "stok">("menu");
   const [sidebarTerbuka, setSidebarTerbuka] = useState(true);
+  const [menuResepAwalId, setMenuResepAwalId] = useState<number | null>(null);
   useEffect(() => {
     try {
       if (window.localStorage.getItem("nabawi.sidebar") === "tutup") setSidebarTerbuka(false);
@@ -382,6 +383,13 @@ export function PortalAdmin({
       const dibuat = Array.isArray(j.data) ? j.data[0] : j.data;
       if (dibuat) setMenu((d) => [...d, dibuat as Menu]);
       setBaru(false);
+      if (typeof dibuat?.id === "number") {
+        // Alur berlanjut ke editor resep: produk baru belum masuk katalog jual
+        // sampai takaran bahan per porsinya disimpan.
+        setMenuResepAwalId(dibuat.id);
+        setTab("stok");
+        window.scrollTo({ top: 0 });
+      }
       // Menu baru yang tidak cocok saringan akan "hilang" dari tabel tepat
       // setelah disimpan — admin mengira penyimpanan gagal. Saringan
       // dibersihkan supaya baris barunya pasti terlihat.
@@ -990,7 +998,7 @@ export function PortalAdmin({
 
       {tab === "meja" && <TabMeja meja={meja} />}
 
-      {tab === "stok" && <TabStok />}
+      {tab === "stok" && <TabStok menuIdAwal={menuResepAwalId} />}
 
       {tab === "jam" && (
         <div className="max-w-xl p-4 sm:p-6">
