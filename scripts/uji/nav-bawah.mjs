@@ -1,5 +1,5 @@
 /**
- * Uji NAVIGASI portal staf — admin memakai nav bawah, kasir memakai sidebar.
+ * Uji NAVIGASI portal staf — admin dan kasir memakai sidebar.
  *
  * ── KASIR PINDAH KE SIDEBAR (2026-11-02) ───────────────────────────────
  *
@@ -10,16 +10,13 @@
  * samping lebih cepat dijangkau daripada bilah yang harus dicari di kaki
  * layar.
  *
- * Uji ini TIDAK dihapus, hanya dibelah: bagian admin tetap mengunci nav
- * bawah, bagian kasir mengunci sifat-sifat sidebar yang membuatnya layak
- * dipakai (menempel, tidak mencetak, tujuan lengkap, satu aktif, tidak
- * memicu gulir horizontal). Kalau sidebar diperbaiki dengan menghapus
- * salah satu sifat itu, uji ini gagal.
+ * Kedua portal harus memiliki sidebar yang konsisten: menempel, tidak
+ * tercetak, menampilkan seluruh tujuan, dan menandai pilihan aktif.
  *
  * ── MENGAPA UJI INI ADA ────────────────────────────────────────────────
  *
- * Navigasi kasir dan admin pernah dua kali pindah bentuk: tab di kepala,
- * lalu panel kiri (admin) / baris geser (ponsel), sekarang bilah bawah.
+ * Navigasi portal staf pernah berubah beberapa kali; uji ini menjaga pola
+ * sidebar tetap konsisten setelah admin beralih dari nav bawah.
  * Setiap perpindahan punya cara gagal yang berbeda dan tidak satu pun
  * menghasilkan galat:
  *
@@ -37,7 +34,12 @@
  *   BASE=http://127.0.0.1:3000 node scripts/uji/nav-bawah.mjs
  */
 
+import { readFileSync } from "node:fs";
+
 const BASE = process.env.BASE ?? "http://localhost:3000";
+const sumberAdmin = readFileSync(new URL("../../app/components/order/PortalAdmin.tsx", import.meta.url), "utf8");
+const sumberMeja = readFileSync(new URL("../../app/components/order/TabMeja.tsx", import.meta.url), "utf8");
+const routeBiaya = readFileSync(new URL("../../app/api/order/biaya/route.ts", import.meta.url), "utf8");
 
 let lulus = 0;
 let gagal = 0;
@@ -53,13 +55,7 @@ const cek = (nama, syarat, detail = "") => {
   }
 };
 
-const HARAPAN = [
-  {
-    jalur: "/order/admin",
-    label: "admin",
-    tab: ["Penjualan", "Menu", "Biaya", "Meja", "Stok", "Jam"],
-  },
-];
+const TAB_ADMIN = ["Penjualan", "Menu", "Biaya", "Meja", "Stok", "Jam buka"];
 
 /** Tujuan sidebar kasir, dalam urutan tampil. */
 const TAB_KASIR = ["Antrean", "Meja", "Menu", "Laporan", "Riwayat"];
@@ -138,89 +134,27 @@ async function main() {
     "kasir memakai sidebar, bukan bilah bawah",
   );
 
-  for (const { jalur, label, tab } of HARAPAN) {
-    const html = await (await fetch(BASE + jalur)).text();
-
-    cek(`${label}: halaman terbuka`, html.length > 0, `${html.length} byte`);
-
-    // ── 1. Nav-nya ada, di bawah, dan tetap ──────────────────────────
-    /*
-      Cari nav STAF, bukan nav pertama di dokumen.
-
-      Sejak tabel menu admin memakai <nav aria-label="Halaman menu"> untuk
-      paginasi, `indexOf("<nav")` mengambil nav paginasi itu — dan ujinya
-      menuduh navbar bawah kehilangan semua atributnya. Navbar staf
-      dikenali dari aria-label-nya, bukan dari urutan di dokumen.
-    */
-    const buka = html.search(/<nav[^>]*aria-label="Navigasi (kasir|admin)"/);
-    const nav =
-      buka === -1
-        ? ""
-        : html.slice(buka, html.indexOf("</nav>", buka) + 6);
-    cek(
-      `${label}: nav berlabel untuk pembaca layar`,
-      /aria-label="Navigasi (kasir|admin)"/.test(nav),
-    );
-    cek(
-      `${label}: nav menempel di bawah layar`,
-      nav.includes("fixed") && nav.includes("inset-x-0") && nav.includes("bottom-0"),
-    );
-    cek(
-      `${label}: nav di atas isi tetapi di bawah dialog`,
-      /\bz-30\b/.test(nav),
-      "z-30 (dialog memakai z-40/z-50)",
-    );
-    cek(
-      `${label}: nav tidak ikut tercetak`,
-      nav.includes("print:hidden"),
-      "struk & invoice dicetak dari halaman yang sama",
-    );
-    cek(
-      `${label}: menghormati safe-area iPhone`,
-      nav.includes("env(safe-area-inset-bottom)"),
-    );
-
-    // ── 2. SEMUA tujuan terlihat, tanpa digeser ──────────────────────
-    /*
-      Inti permintaan pemilik: "biar tampil semuanya". Baris tab yang
-      digeser horizontal (`overflow-x-auto`) gagal tepat di sini — tabnya
-      ada di HTML, tetapi sebagian tidak terlihat sampai digeser.
-    */
-    cek(
-      `${label}: nav tidak memakai baris geser horizontal`,
-      !nav.includes("overflow-x-auto"),
-      "semua tab harus terlihat bersamaan",
-    );
-    const hilang = tab.filter((t) => !nav.includes(">" + t + "<"));
-    cek(
-      `${label}: ${tab.length} tab semuanya ada (${tab.join(", ")})`,
-      hilang.length === 0,
-      hilang.length ? `tidak ada: ${hilang.join(", ")}` : "",
-    );
-
-    // ── 3. Keadaan aktif ditandai, bukan hanya diwarnai ──────────────
-    cek(`${label}: tepat satu tab ditandai aktif`, (nav.match(/aria-current="page"/g) ?? []).length === 1);
-
-    // ── 4. Isi tidak tertutup nav ────────────────────────────────────
-    /*
-      Padding bawah harus minimal setinggi nav (~4.5rem) + safe area.
-      Tanpa itu, elemen terakhir halaman berada di bawah bilah dan tidak
-      bisa ditekan — termasuk tombol "Bayar" di kasir.
-    */
-    const paddingBawah = html.match(/pb-\[calc\(([\d.]+)rem\+env\(safe-area-inset-bottom\)\)\]/);
-    cek(
-      `${label}: isi diberi ruang untuk nav di bawah`,
-      Boolean(paddingBawah) && Number(paddingBawah[1]) >= 4.5,
-      paddingBawah ? `${paddingBawah[1]}rem` : "tidak ditemukan",
-    );
-
-    // ── 5. Bentuk lama tidak kembali ─────────────────────────────────
-    cek(
-      `${label}: panel tab kiri lama sudah tidak dipakai`,
-      !html.includes("lg:w-[13.5rem]"),
-      "navigasi pindah ke bawah, bukan panel samping",
-    );
-  }
+  // ═══ ADMIN: SIDEBAR ═══════════════════════════════════════════════
+  const adminHtml = await (await fetch(BASE + "/order/admin")).text();
+  cek("admin: halaman terbuka", adminHtml.length > 0, `${adminHtml.length} byte`);
+  const bukaAdmin = adminHtml.search(/<nav[^>]*aria-label="Navigasi Admin"/i);
+  const navAdmin = bukaAdmin === -1 ? "" : adminHtml.slice(bukaAdmin, adminHtml.indexOf("</nav>", bukaAdmin) + 6);
+  cek("admin: sidebar berlabel untuk pembaca layar", /aria-label="Navigasi Admin"/i.test(navAdmin));
+  cek("admin: sidebar menempel setinggi layar", navAdmin.includes("sticky") && navAdmin.includes("h-dvh"));
+  cek("admin: rail dan sidebar responsif", navAdmin.includes("w-[4.5rem]") && navAdmin.includes("md:w-[14.5rem]"));
+  cek("admin: sidebar tidak ikut tercetak", navAdmin.includes("print:hidden"));
+  cek("admin: navigasi bukan nav bawah", !/fixed[^"]{0,60}inset-x-0[^"]{0,40}bottom-0/.test(navAdmin));
+  const hilangAdmin = TAB_ADMIN.filter((tujuan) => !navAdmin.includes(">" + tujuan + "<"));
+  cek(`admin: ${TAB_ADMIN.length} tujuan tampil (${TAB_ADMIN.join(", ")})`, hilangAdmin.length === 0, hilangAdmin.join(", "));
+  cek("admin: tepat satu tujuan aktif", (navAdmin.match(/aria-current="page"/g) ?? []).length === 1);
+  cek("admin: kolom isi aman di samping sidebar", /min-w-0 flex-1/.test(adminHtml));
+  cek("admin: katalog menu berbentuk kartu responsif", sumberAdmin.includes("<ul className=\"grid grid-cols-1 gap-3") && sumberAdmin.includes("<li"));
+  cek("admin: kartu menampilkan foto produk dari foto_url", sumberAdmin.includes("src={m.foto_url}") && sumberAdmin.includes("object-cover"));
+  cek("admin: foto produk dapat diatur di editor menu", sumberAdmin.includes("URL foto produk") && sumberAdmin.includes("foto_url: fotoUrl.trim() || null"));
+  cek("admin: pengaturan biaya dapat disimpan", sumberAdmin.includes("/api/order/biaya") && routeBiaya.includes("export async function PATCH"));
+  cek("admin: jam buka memiliki input hari kerja dan akhir pekan", sumberAdmin.includes("jamHariKerja") && sumberAdmin.includes("jamAkhirPekan"));
+  cek("admin: daftar meja tidak menampilkan area", !/m\.area/.test(sumberMeja));
+  cek("admin: nama meja dapat diedit dan disimpan", sumberMeja.includes("Nama meja") && sumberMeja.includes("/api/order/meja"));
 
   console.log(`\n═══ ${lulus} lulus, ${gagal} gagal ═══`);
   if (gagal > 0) {

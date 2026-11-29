@@ -114,5 +114,12 @@ export async function POST(req: Request) {
   });
 
   const aktif = await ambilJamBuka();
-  return NextResponse.json({ ok: true, buka24Jam: aktif.buka24Jam, mentah: aktif.mentah });
+  return NextResponse.json({
+    ok: true,
+    buka24Jam: aktif.buka24Jam,
+    mentah: aktif.mentah,
+    jam: aktif.jam,
+    catatan: aktif.catatan,
+    contoh24Jam: CONTOH_24_JAM,
+  });
 }
