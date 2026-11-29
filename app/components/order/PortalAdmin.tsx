@@ -22,6 +22,7 @@ import { rupiah } from "@/app/lib/order/tipe";
 import { BilahStaf } from "./Kerangka";
 import type { KategoriMenu, Meja, Menu, PilihanMenu } from "@/app/lib/order/tipe";
 import type { AturanBiaya } from "@/app/lib/order/aturan";
+import { hppDenganTambahan, TAMBAHAN_HPP_PERSEN } from "@/app/lib/order/hpp";
 import {
   IkonCentang,
   IkonSilang,
@@ -49,6 +50,7 @@ import { DaftarRiwayat } from "./DaftarRiwayat";
 import type { BarisRiwayat, RingkasanPenjualan } from "@/app/lib/order/riwayat";
 
 type Saringan = SaringanStatus;
+type HppMenuAdmin = { hpp: number; lengkap: boolean; jumlah_bahan: number };
 
 export function PortalAdmin({
   awal,
@@ -65,6 +67,7 @@ export function PortalAdmin({
   meja: Meja[];
 }) {
   const [menu, setMenu] = useState<Menu[]>(awal.menu);
+  const [hppMenu, setHppMenu] = useState<Map<number, HppMenuAdmin>>(new Map());
   const [aturan, setAturan] = useState<AturanBiaya>(aturanAwal);
   const [aturanDraf, setAturanDraf] = useState<AturanBiaya>(aturanAwal);
   const [sibukBiaya, setSibukBiaya] = useState(false);
@@ -130,6 +133,25 @@ export function PortalAdmin({
       return berikutnya;
     });
   }
+
+  const muatHppMenu = useCallback(async () => {
+    if (!bisaUbah) return;
+    try {
+      const res = await fetch("/api/order/stok?lihat=hpp", { cache: "no-store" });
+      if (!res.ok) return;
+      const j = (await res.json()) as {
+        menu?: { menu_id: number; hpp: number; lengkap: boolean; jumlah_bahan: number }[];
+      };
+      if (!Array.isArray(j.menu)) return;
+      setHppMenu(new Map(j.menu.map((item) => [item.menu_id, item])));
+    } catch {
+      // HPP tidak menghalangi pengelolaan menu; tampilkan kosong sampai terbaca.
+    }
+  }, [bisaUbah]);
+
+  useEffect(() => {
+    if (tab === "menu") void muatHppMenu();
+  }, [tab, menu.length, muatHppMenu]);
 
   const muatPenjualan = useCallback(async () => {
     setMuatPenjualanSibuk(true);
@@ -759,6 +781,22 @@ export function PortalAdmin({
                         </p>
                       )}
                       <p className="mt-1 text-[1rem] font-extrabold tabular-nums text-forest-900">{rupiah(m.harga)}</p>
+                      <div className="flex items-baseline justify-between border-t border-bersih-100 pt-1 text-[0.6875rem]">
+                        <span
+                          title={`HPP bahan ditambah ${TAMBAHAN_HPP_PERSEN}%`}
+                          className="font-semibold text-tinta-500"
+                        >
+                          HPP +{TAMBAHAN_HPP_PERSEN}%
+                        </span>
+                        <span className="font-extrabold tabular-nums text-tinta-800">
+                          {(() => {
+                            const dataHpp = hppMenu.get(m.id);
+                            return dataHpp && dataHpp.lengkap && dataHpp.jumlah_bahan > 0
+                              ? rupiah(hppDenganTambahan(dataHpp.hpp))
+                              : "—";
+                          })()}
+                        </span>
+                      </div>
                       <div className="mt-auto grid grid-cols-2 gap-2 pt-1">
                         <button
                           type="button"

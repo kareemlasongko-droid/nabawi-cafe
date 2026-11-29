@@ -15,6 +15,11 @@
 /** Pembulatan rupiah. Satu tempat, supaya tidak ada dua pembulatan berbeda. */
 export const rp = (n: number): number => Math.round(n);
 
+/** Tambahan biaya 10% di atas HPP bahan; ini estimasi biaya, bukan margin laba. */
+export const TAMBAHAN_HPP_PERSEN = 10;
+export const hppDenganTambahan = (hpp: number): number =>
+  rp(hpp * (100 + TAMBAHAN_HPP_PERSEN) / 100);
+
 /**
  * Harga rata-rata bergerak setelah pembelian baru.
  *

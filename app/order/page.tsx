@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PortalPelanggan } from "../components/order/PortalPelanggan";
 import { cekBuka } from "../lib/order/aturan";
 import { ambilJamBuka } from "../lib/order/jam-buka";
-import { ambilAturan, ambilMenu, ambilMeja } from "../lib/order/data";
+import { ambilAturan, ambilMenuDijual, ambilMeja } from "../lib/order/data";
 import { PESAN_ENV_KOSONG, punyaEnvBaca, punyaKunciServer } from "../lib/order/db";
 import { pesanModeContoh, statusModeContoh } from "../lib/order/mode-contoh";
 import type { Meja } from "../lib/order/tipe";
@@ -43,7 +43,7 @@ export default async function HalamanOrder({
     belum dibaca di sini.
   */
   const [menuRes, aturan, jamAktif] = await Promise.all([
-    ambilMenu(),
+    ambilMenuDijual(),
     ambilAturan(),
     ambilJamBuka(),
   ]);

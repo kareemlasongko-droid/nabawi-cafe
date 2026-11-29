@@ -27,6 +27,7 @@ import type {
   PilihanMenu,
 } from "./tipe";
 import { nomorPesanan } from "./aturan";
+import { hanyaMenuDenganResep } from "./menu-jual";
 
 export type Hasil<T> = { ok: true; data: T } | { ok: false; pesan: string };
 
@@ -51,9 +52,30 @@ export {
 } from "./katalog";
 export type { MenuLengkap } from "./katalog";
 
+/** Katalog publik: menu tanpa resep tidak bisa dijual dan tidak ikut dikirim. */
+export async function ambilMenuDijual() {
+  const katalog = await ambilMenu();
+  if (!katalog.ok) return katalog;
+
+  // `resep_menu` tertutup untuk anon karena berisi takaran dan HPP.
+  // Kueri ini hanya di server; yang diteruskan ke klien tetap data menu publik.
+  const resep = await db<{ menu_id: number }[]>("resep_menu", { q: "select=menu_id" });
+  if (!resep.ok) return { ok: false as const, pesan: resep.pesan };
+
+  const menu = hanyaMenuDenganResep(katalog.data.menu, resep.data);
+  const kategoriDipakai = new Set(menu.map((item) => item.kategori_id).filter((id): id is number => id !== null));
+  return {
+    ok: true as const,
+    data: {
+      menu,
+      kategori: katalog.data.kategori.filter((kategori) => kategoriDipakai.has(kategori.id)),
+    },
+  };
+}
+
 // Dipakai juga DI DALAM berkas ini (buatPesanan, hitungTagihanPesanan), jadi
 // perlu diimpor, bukan hanya diekspor ulang.
-import { ambilAturan, ambilMeja } from "./katalog";
+import { ambilAturan, ambilMeja, ambilMenu } from "./katalog";
 
 // ─────────────────────────────────────────────────────────────
 // Buat pesanan
@@ -126,6 +148,12 @@ export async function buatPesanan(masuk: {
   });
   if (!menuRes.ok) return { ok: false, pesan: menuRes.pesan };
 
+  const resepRes = await db<{ menu_id: number }[]>("resep_menu", {
+    q: `select=menu_id&menu_id=in.(${ids.join(",")})`,
+  });
+  if (!resepRes.ok) return { ok: false, pesan: resepRes.pesan };
+  const menuDenganResep = new Set(resepRes.data.map((baris) => baris.menu_id));
+
   const petaMenu = new Map(menuRes.data.map((x) => [x.id, x]));
 
   const itemFinal: {
@@ -142,7 +170,12 @@ export async function buatPesanan(masuk: {
     if (!mnu) {
       return { ok: false, pesan: `Ada menu yang tidak dikenal (id ${it.menu_id}).` };
     }
-    // 3. Item habis ditolak di server juga, bukan hanya disembunyikan di layar.
+    // Katalog publik menyembunyikan menu tanpa resep; endpoint tetap
+    // memeriksa ulang agar permintaan buatan tidak melewati aturan ini.
+    if (!menuDenganResep.has(mnu.id)) {
+      return { ok: false, pesan: `${mnu.nama} belum dapat dipesan.` };
+    }
+    // Item habis ditolak di server juga, bukan hanya disembunyikan di layar.
     if (!mnu.tersedia) {
       return { ok: false, pesan: `${mnu.nama} sedang habis. Hapus dari keranjang.` };
     }

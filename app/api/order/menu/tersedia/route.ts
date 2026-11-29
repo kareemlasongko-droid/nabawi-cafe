@@ -15,7 +15,7 @@
  * ditanyakan tiap 5 detik tanpa membebani kuota paket gratis.
  */
 import { NextResponse } from "next/server";
-import { ambilMenu } from "@/app/lib/order/data";
+import { ambilMenuDijual } from "@/app/lib/order/data";
 import { PESAN_ENV_KOSONG, punyaEnvBaca, punyaKunciServer } from "@/app/lib/order/db";
 
 export const dynamic = "force-dynamic";
@@ -36,10 +36,12 @@ export async function GET() {
     tidak pernah dibaca, dan itulah yang sempat menyesatkan pemilik: situs
     tampil berisi 126 menu, padahal environment kosong.
 
-    Menu memang publik (policy SELECT terbuka), jadi tidak butuh kunci
-    server. Yang tidak bisa dilakukan tanpa kunci server adalah MENULIS.
+    Data menu dasar memang publik, tetapi daftar resep tertutup karena
+    takaran dan HPP bersifat internal. `ambilMenuDijual()` membacanya di
+    server lalu hanya mengirim status menu yang lolos aturan resep.
+    Tanpa kunci server, endpoint gagal-tertutup dan tidak meloloskan menu.
   */
-  const res = await ambilMenu();
+  const res = await ambilMenuDijual();
   if (!res.ok) {
     // Jangan mengosongkan menu pelanggan saat database sedang tidak bisa
     // dihubungi. Klien yang memutuskan memakai data lama.
