@@ -73,7 +73,7 @@ export function PortalAdmin({
   const [sibukBiaya, setSibukBiaya] = useState(false);
   const [pesanBiaya, setPesanBiaya] = useState("");
   const [galat, setGalat] = useState(galatAwal);
-  const [tab, setTab] = useState<"menu" | "biaya" | "jam" | "meja" | "penjualan" | "stok">("menu");
+  const [tab, setTab] = useState<"menu" | "biaya" | "jam" | "meja" | "penjualan" | "stok">("penjualan");
   const [sidebarTerbuka, setSidebarTerbuka] = useState(true);
   const [menuResepAwalId, setMenuResepAwalId] = useState<number | null>(null);
   useEffect(() => {
@@ -181,6 +181,10 @@ export function PortalAdmin({
       setMuatPenjualanSibuk(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (tab === "penjualan") void muatPenjualan();
+  }, [tab, muatPenjualan]);
 
   // Peta id → nama. Dipakai kolom tabel, pencarian, dan chip kategori.
   // Identitasnya dijaga stabil karena ikut jadi dependensi useMemo di bawah:
@@ -416,7 +420,6 @@ export function PortalAdmin({
           const tujuan = k as typeof tab;
           setTab(tujuan);
           window.scrollTo({ top: 0 });
-          if (tujuan === "penjualan") muatPenjualan();
           if (tujuan === "jam") muatJam();
         }}
         item={[
@@ -454,8 +457,8 @@ export function PortalAdmin({
             <TombolKepala
               tema="gelap"
               onClick={() => {
-                setTab("penjualan");
-                muatPenjualan();
+                if (tab === "penjualan") muatPenjualan();
+                else setTab("penjualan");
               }}
               ikon={<IkonMuatUlang className="size-4" />}
               label="Muat ulang"
