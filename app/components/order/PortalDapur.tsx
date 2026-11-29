@@ -595,9 +595,11 @@ export function PortalDapur({ layarAwal = "antrean" }: { layarAwal?: LayarDapur 
             })}
           </div>
 
-          <p className="px-4 pb-4 text-center text-[0.6875rem] text-gelap-samar">
-            Pita hijau = baru, oranye = lewat {ambang.kuning} menit, merah bata = lewat {ambang.merah} menit.
-            Angka menit selalu ditampilkan agar tetap terbaca tanpa membedakan warna.
+          <p className="px-4 pb-4 text-center text-[0.6875rem] leading-relaxed text-gelap-samar">
+            <span className="block">Pita hijau = baru, oranye = lewat {ambang.kuning} menit,</span>
+            <span className="block">merah bata = lewat {ambang.merah} menit.</span>
+            <span className="block">Angka menit selalu ditampilkan agar tetap terbaca</span>
+            <span className="block">tanpa membedakan warna.</span>
           </p>
         </main>
       )}

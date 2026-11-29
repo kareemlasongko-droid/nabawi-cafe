@@ -34,12 +34,13 @@ import {
   IkonJam,
   IkonMeja,
   IkonMenu,
+  IkonKategoriMenu,
   IkonMuatUlang,
   IkonPajak,
   IkonStok,
 } from "./Ikon";
 import { TombolKepala } from "./TombolKepala";
-import { NavBawahStaf } from "./NavBawahStaf";
+import { Sidebar } from "./Sidebar";
 import { saringMenu, hitungPerKategori, type SaringanStatus } from "@/app/lib/order/saring";
 import { TabMeja } from "./TabMeja";
 import { TabStok } from "./TabStok";
@@ -65,8 +66,19 @@ export function PortalAdmin({
 }) {
   const [menu, setMenu] = useState<Menu[]>(awal.menu);
   const [aturan, setAturan] = useState<AturanBiaya>(aturanAwal);
+  const [aturanDraf, setAturanDraf] = useState<AturanBiaya>(aturanAwal);
+  const [sibukBiaya, setSibukBiaya] = useState(false);
+  const [pesanBiaya, setPesanBiaya] = useState("");
   const [galat, setGalat] = useState(galatAwal);
   const [tab, setTab] = useState<"menu" | "biaya" | "jam" | "meja" | "penjualan" | "stok">("menu");
+  const [sidebarTerbuka, setSidebarTerbuka] = useState(true);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem("nabawi.sidebar") === "tutup") setSidebarTerbuka(false);
+    } catch {
+      /* mode privat: biarkan terbuka */
+    }
+  }, []);
   /** Jam buka yang sedang berlaku (dibaca dari database, bukan konstanta). */
   const [jam, setJam] = useState<{
     buka24Jam: boolean;
@@ -76,6 +88,8 @@ export function PortalAdmin({
   } | null>(null);
   const [sibukJam, setSibukJam] = useState(false);
   const [pesanJam, setPesanJam] = useState("");
+  const [jamHariKerja, setJamHariKerja] = useState("");
+  const [jamAkhirPekan, setJamAkhirPekan] = useState("");
   const [sunting, setSunting] = useState<Menu | null>(null);
   /*
     ── HALAMAN, BUKAN SATU DAFTAR 126 BARIS ────────────────────────────
@@ -104,6 +118,18 @@ export function PortalAdmin({
   const [riwayat, setRiwayat] = useState<BarisRiwayat[]>([]);
   const [pesanRiwayat, setPesanRiwayat] = useState("");
   const [muatPenjualanSibuk, setMuatPenjualanSibuk] = useState(false);
+
+  function toggleSidebar() {
+    setSidebarTerbuka((terbuka) => {
+      const berikutnya = !terbuka;
+      try {
+        window.localStorage.setItem("nabawi.sidebar", berikutnya ? "buka" : "tutup");
+      } catch {
+        /* abaikan */
+      }
+      return berikutnya;
+    });
+  }
 
   const muatPenjualan = useCallback(async () => {
     setMuatPenjualanSibuk(true);
@@ -210,6 +236,30 @@ export function PortalAdmin({
   }
 
 
+  async function simpanAturanBiaya() {
+    setSibukBiaya(true);
+    setPesanBiaya("");
+    try {
+      const res = await fetch("/api/order/biaya", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(aturanDraf),
+      });
+      const j = await res.json();
+      if (!res.ok) {
+        setPesanBiaya(j.pesan ?? "Biaya gagal disimpan.");
+        return;
+      }
+      setAturan(j.aturan);
+      setAturanDraf(j.aturan);
+      setPesanBiaya("Biaya tersimpan dan berlaku untuk tagihan berikutnya.");
+    } catch {
+      setPesanBiaya("Koneksi terputus. Biaya belum tersimpan.");
+    } finally {
+      setSibukBiaya(false);
+    }
+  }
+
   /*
     Jam buka dibaca saat tab dibuka, bukan saat halaman dimuat: pemilik
     yang membuka tab ini ingin nilai TERKINI (mungkin baru diubah orang
@@ -224,6 +274,9 @@ export function PortalAdmin({
         return;
       }
       setJam(j);
+      const [hariKerja, akhirPekan] = String(j.mentah ?? "").split(",");
+      setJamHariKerja(hariKerja ?? "");
+      setJamAkhirPekan(akhirPekan ?? "");
       if (j.catatan) setPesanJam(j.catatan);
     } catch {
       setPesanJam("Koneksi terputus. Jam yang berlaku tidak bisa dipastikan.");
@@ -245,6 +298,9 @@ export function PortalAdmin({
         return;
       }
       setJam(j);
+      const [hariKerja, akhirPekan] = String(j.mentah ?? nilai).split(",");
+      setJamHariKerja(hariKerja ?? "");
+      setJamAkhirPekan(akhirPekan ?? "");
       setPesanJam("Jam buka tersimpan. Berlaku untuk pesanan berikutnya.");
     } catch {
       setPesanJam("Koneksi terputus. Jam belum tersimpan.");
@@ -286,6 +342,7 @@ export function PortalAdmin({
     kategori_id: number | null;
     pilihan: PilihanMenu[];
     rekomendasi: boolean;
+    foto_url: string | null;
   }) {
     setSibuk(true);
     setGalat("");
@@ -319,8 +376,31 @@ export function PortalAdmin({
   }
 
   return (
-    <div className="min-h-dvh bg-cream-50">
+    <div className="flex min-h-dvh bg-cream-50">
+      <Sidebar
+        judul="Admin"
+        aktif={tab}
+        terbuka={sidebarTerbuka}
+        onToggle={toggleSidebar}
+        onPilih={(k) => {
+          const tujuan = k as typeof tab;
+          setTab(tujuan);
+          window.scrollTo({ top: 0 });
+          if (tujuan === "penjualan") muatPenjualan();
+          if (tujuan === "jam") muatJam();
+        }}
+        item={[
+          { kunci: "penjualan", label: "Penjualan", href: "#penjualan", Ikon: IkonBill },
+          { kunci: "menu", label: "Menu", href: "#menu", Ikon: IkonMenu },
+          { kunci: "biaya", label: "Biaya", href: "#biaya", Ikon: IkonPajak },
+          { kunci: "meja", label: "Meja", href: "#meja", Ikon: IkonMeja },
+          { kunci: "stok", label: "Stok", href: "#stok", Ikon: IkonStok },
+          { kunci: "jam", label: "Jam buka", href: "#jam", Ikon: IkonJam },
+        ]}
+      />
+      <div className="flex min-w-0 flex-1 flex-col">
       <BilahStaf
+        tanpaLogo
         judul="Admin menu"
         keterangan={
           (bisaUbah
@@ -357,7 +437,7 @@ export function PortalAdmin({
       {!bisaUbah && (
         <div className="border-b border-sela-200 bg-sela-50 px-4 py-2 sm:px-6">
           <p className="text-[0.6875rem] leading-snug text-sela-800">
-            <strong>Hanya-baca.</strong> Perubahan menu memerlukan kunci server database
+            <strong>Hanya-baca.</strong> Perubahan admin memerlukan kunci server database
             (SUPABASE_SERVICE_KEY) yang dipasang di Cloudflare. Tanpa itu, halaman ini hanya
             menampilkan data.
           </p>
@@ -379,19 +459,11 @@ export function PortalAdmin({
       {/*
         ── ISI TAB, LEBAR PENUH ───────────────────────────────────────────
 
-        Navigasi admin kini ada di bilah BAWAH (lihat NavBawahStaf di akhir
-        berkas), bukan di panel kiri. Yang berubah karena itu: setiap tab
-        mendapat lebar penuh layar, bukan sisa setelah panel 13,5rem.
-
-        Itu paling terasa di tab Menu dan Stok — dua tabel berkolom banyak
-        yang sebelumnya harus memadatkan kolom harga dan statusnya.
-
-        Di layar lebar isi dibatasi 64rem dan tetap di tengah: tabel yang
-        terentang selebar 1600px menambah jarak mata, bukan menambah
-        keterbacaan. Batas itu dipasang di ISI, bukan di halaman, supaya
-        bilah bawah tetap selebar layar.
+        Navigasi berada di sidebar seperti portal kasir dan dapur. Area
+        isi tetap dibatasi 64rem agar tabel mudah dipindai, dengan lebar
+        penuh yang tersisa setelah sidebar.
       */}
-      <div className="mx-auto max-w-[64rem] p-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:p-4 sm:pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:p-6">
+      <div className="mx-auto w-full max-w-[64rem] p-3 sm:p-4 lg:p-6">
       {tab === "penjualan" && (
         <div className="grid gap-4">
           <section aria-labelledby="rangkuman-admin">
@@ -596,211 +668,124 @@ export function PortalAdmin({
           </div>
 
           <div className="overflow-hidden rounded-[0.875rem] shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)] bg-bersih-0">
-            {/*
-              ── SATU TABEL, DUA BENTUK ────────────────────────────────
-
-              Di layar lebar ini tabel biasa: lima kolom sejajar, bisa
-              dipindai mata ke bawah.
-
-              Di ponsel tabel lima kolom TIDAK muat — 360px dikurangi
-              padding menyisakan ~290px untuk nama menu, kategori, harga,
-              status, dan dua tombol. Yang terjadi sebelumnya: nama menu
-              terpotong ("Nasi Goreng K…"), dan tombolnya tinggal 32px
-              karena ruangnya habis dipakai kolom.
-
-              Solusinya BUKAN dua markup berbeda (satu tabel, satu daftar
-              kartu) yang disembunyikan bergantian — itu menggandakan 126
-              baris di DOM, tepat di perangkat yang paling butuh ringan.
-              Yang dipakai: `display:grid` pada <tr> di ponsel, sehingga
-              sel-sel yang sama mengalir jadi kartu; `sm:table-row`
-              mengembalikannya jadi baris tabel. Satu DOM, dua bentuk.
-
-              Kepala tabel disembunyikan di ponsel: label kolom tidak
-              berguna kalau isinya sudah tersusun seperti kartu.
-            */}
-            <table className="w-full text-left">
-              <thead className="hidden sm:table-header-group">
-                <tr className="border-b border-bersih-200 bg-bersih-100 text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
-                  <th className="px-3 py-2">Menu</th>
-                  <th className="px-3 py-2">Kategori</th>
-                  <th className="px-3 py-2 text-right">Harga</th>
-                  <th className="px-3 py-2 text-center">Tersedia</th>
-                  <th className="px-3 py-2" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-bersih-200">
-                {hasilSaring.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-10 text-center">
-                      <p className="text-[0.9375rem] font-bold text-tinta-700">
-                        Tidak ada menu yang cocok
-                      </p>
-                      <p className="mx-auto mt-1 max-w-[22rem] text-[0.8125rem] leading-relaxed text-tinta-500">
-                        Coba kata lain, atau kosongkan saringan. Pencarian memeriksa nama,
-                        deskripsi, dan nama kategori.
-                      </p>
-                      {adaSaringan && (
-                        <button
-                          type="button"
-                          onClick={bersihkanSaringan}
-                          className="mt-3 h-11 rounded-[0.5rem] border border-bersih-200 px-3 text-[0.8125rem] font-bold text-tinta-700 sm:h-9"
-                        >
-                          Tampilkan semua menu
-                        </button>
-                      )}
-                    </td>
-                  </tr>
+            {hasilSaring.length === 0 ? (
+              <div className="px-4 py-10 text-center">
+                <p className="text-[0.9375rem] font-bold text-tinta-700">Tidak ada menu yang cocok</p>
+                <p className="mx-auto mt-1 max-w-[22rem] text-[0.8125rem] leading-relaxed text-tinta-500">
+                  Coba kata lain, atau kosongkan saringan. Pencarian memeriksa nama, deskripsi, dan nama kategori.
+                </p>
+                {adaSaringan && (
+                  <button
+                    type="button"
+                    onClick={bersihkanSaringan}
+                    className="mt-3 h-11 rounded-[0.5rem] border border-bersih-200 px-3 text-[0.8125rem] font-bold text-tinta-700 sm:h-9"
+                  >
+                    Tampilkan semua menu
+                  </button>
                 )}
+              </div>
+            ) : (
+              <ul className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
                 {terlihatMenu.map((m) => (
-                  <tr
+                  <li
                     key={m.id}
                     className={[
-                      /*
-                        Ponsel: kartu bertumpuk (grid satu kolom). Layar
-                        lebar: baris tabel biasa. `divide-y` di tbody tidak
-                        bekerja pada grid, jadi garis pemisah dipasang di
-                        sini untuk mode kartu.
-                      */
-                      "grid grid-cols-1 gap-1 border-b border-bersih-200 px-3 py-3 sm:table-row sm:gap-0 sm:border-0 sm:px-0 sm:py-0",
-                      m.tersedia ? "" : "bg-bersih-50",
+                      "group flex min-w-0 flex-col overflow-hidden rounded-[0.875rem] border bg-bersih-0 shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)]",
+                      m.tersedia ? "border-bersih-200" : "border-sela-200",
                     ].join(" ")}
                   >
-                    <td className="px-0 py-0 sm:px-3 sm:py-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <p
+                    <div className="relative aspect-square w-full overflow-hidden bg-daun-100">
+                      <span aria-hidden="true" className="absolute inset-0 grid place-items-center">
+                        <IkonKategoriMenu kategoriId={m.kategori_id} className="size-12 text-forest-700/60" />
+                      </span>
+                      {m.foto_url && (
+                        <img
+                          src={m.foto_url}
+                          alt=""
+                          loading="lazy"
+                          onError={(e) => { e.currentTarget.style.display = "none"; }}
+                          className="relative size-full object-cover"
+                        />
+                      )}
+                      {m.rekomendasi === true && m.tersedia && (
+                        <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-cream-50/95 px-2 py-1 text-[0.6875rem] font-bold text-sela-800 shadow-sm">
+                          <IkonBintang className="size-3" /> Rekomendasi
+                        </span>
+                      )}
+                      {!m.tersedia && (
+                        <span className="absolute inset-0 grid place-items-center bg-forest-950/55 text-[0.75rem] font-extrabold uppercase tracking-[0.16em] text-cream-50">
+                          Habis
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className={[
+                          "line-clamp-2 min-w-0 text-[0.9375rem] font-extrabold leading-snug",
+                          m.tersedia ? "text-tinta-900" : "text-tinta-500",
+                        ].join(" ")}>
+                          {m.nama}
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => void ubahMenu(m, { rekomendasi: !m.rekomendasi })}
+                          disabled={!bisaUbah || sibuk}
+                          aria-pressed={m.rekomendasi === true}
+                          aria-label={m.rekomendasi ? `Cabut rekomendasi ${m.nama}` : `Jadikan ${m.nama} rekomendasi`}
+                          title={m.rekomendasi ? "Rekomendasi" : "Jadikan rekomendasi"}
                           className={[
-                            "text-[0.9375rem] font-bold leading-tight",
-                            m.tersedia ? "text-tinta-900" : "text-tinta-500 line-through",
+                            "grid size-10 shrink-0 place-items-center rounded-[0.5rem] border transition disabled:opacity-40",
+                            m.rekomendasi ? "border-aksi-700/40 bg-sela-50 text-sela-800" : "border-bersih-200 text-tinta-500",
                           ].join(" ")}
                         >
-                          {m.nama}
-                        </p>
-                        {/*
-                          Lencana "Rekomendasi" di samping nama.
-
-                          Sebelumnya hanya ada tombol bintang di kolom paling
-                          kanan — bentuknya kecil dan jauh dari nama, sehingga
-                          admin harus menyapu ke kanan untuk tahu menu mana
-                          yang sudah ditandai. Di portal pelanggan lencana ini
-                          sudah muncul; di sini harus sama supaya admin dan
-                          tamu melihat hal yang sama.
-                        */}
-                        {m.rekomendasi === true && (
-                          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-sela-50 px-1.5 py-0.5 text-[0.6875rem] font-bold text-sela-800">
-                            <IkonBintang className="size-3" />
-                            Rekomendasi
-                          </span>
-                        )}
+                          <IkonBintang className="size-4" />
+                        </button>
                       </div>
-                      <p className="mt-0.5 line-clamp-1 text-[0.6875rem] text-tinta-500">
-                        {m.deskripsi}
+                      <p className="text-[0.6875rem] font-semibold text-tinta-500">
+                        {m.kategori_id ? namaKategori.get(m.kategori_id) ?? "Kategori lain" : "Tanpa kategori"}
                       </p>
-                      {/* Penanda pilihan. Tanpa ini, satu-satunya cara tahu
-                          sebuah menu punya add-on adalah membuka dialognya
-                          satu per satu. */}
+                      {m.deskripsi && <p className="line-clamp-2 text-[0.75rem] leading-relaxed text-tinta-500">{m.deskripsi}</p>}
                       {Array.isArray(m.pilihan) && m.pilihan.length > 0 && (
-                        <p className="mt-1 flex flex-wrap items-center gap-1">
+                        <p className="flex flex-wrap gap-1">
                           <span className="rounded-full bg-bersih-100 px-1.5 py-0.5 text-[0.6875rem] font-bold text-tinta-700">
                             {m.pilihan.length} pilihan
                           </span>
-                          {m.pilihan.some((p) => p.tambah > 0) && (
+                          {m.pilihan.some((pilihan) => pilihan.tambah > 0) && (
                             <span className="rounded-full bg-sela-50 px-1.5 py-0.5 text-[0.6875rem] font-bold text-sela-800">
                               ada tambahan harga
                             </span>
                           )}
                         </p>
                       )}
-                    </td>
-                    {/*
-                      Di ponsel kategori TIDAK disembunyikan lagi — ia jadi
-                      baris kecil di kartu. Sebelumnya `hidden sm:table-cell`
-                      membuangnya sama sekali di ponsel, padahal
-                      mengelompokkan menu per kategori adalah hal pertama
-                      yang dicari saat menyunting harga satu seri.
-                    */}
-                    <td className="px-0 pb-0.5 text-[0.75rem] text-tinta-500 sm:px-3 sm:py-2 sm:text-[0.8125rem]">
-                      {m.kategori_id ? (namaKategori.get(m.kategori_id) ?? "—") : "—"}
-                    </td>
-                    <td className="px-0 text-[1.0625rem] font-extrabold tabular-nums text-forest-900 sm:px-3 sm:py-2 sm:text-right sm:text-[0.9375rem] sm:font-bold sm:text-tinta-900">
-                      {rupiah(m.harga)}
-                    </td>
-                    {/*
-                      ── SATU BARIS AKSI, SEMUA 44px ──────────────────────
-
-                      Di kartu ponsel, tiga aksi (tersedia, rekomendasi,
-                      ubah) berdiri sebaris penuh di bawah harga. Di tabel
-                      layar lebar mereka kembali ke kolomnya masing-masing.
-
-                      Tingginya 44px di ponsel — sebelumnya 32px, dan itu
-                      tombol yang ditekan sambil berdiri di dapur.
-                    */}
-                    <td className="col-span-full mt-1.5 px-0 sm:col-auto sm:mt-0 sm:px-3 sm:py-2 sm:text-center">
-                      <button
-                        type="button"
-                        onClick={() => ubahMenu(m, { tersedia: !m.tersedia })}
-                        disabled={!bisaUbah || sibuk}
-                        aria-pressed={m.tersedia}
-                        className={[
-                          "inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-bold transition disabled:opacity-50 sm:h-8 sm:px-2.5 sm:text-[0.6875rem]",
-                          m.tersedia
-                            ? "bg-daun-100 text-forest-700"
-                            : "bg-sela-50 text-sela-800",
-                        ].join(" ")}
-                      >
-                        {m.tersedia ? (
-                          <>
-                            <IkonCentang className="size-3" /> Ada
-                          </>
-                        ) : (
-                          <>
-                            <IkonSilang className="size-3" /> Habis
-                          </>
-                        )}
-                      </button>
-                    </td>
-                    <td className="px-0 sm:px-3 sm:py-2 sm:text-right">
-                      <div className="flex items-center justify-start gap-1.5 sm:justify-end">
-                        {/*
-                          Bintang rekomendasi: aksi yang paling sering
-                          berubah (stok sedang banyak, hidangan baru), jadi
-                          satu ketukan langsung dari tabel — bukan buka
-                          dialog lalu simpan. Sama seperti sakelar
-                          "tersedia" di kolom sebelah.
-                        */}
+                      <p className="mt-1 text-[1rem] font-extrabold tabular-nums text-forest-900">{rupiah(m.harga)}</p>
+                      <div className="mt-auto grid grid-cols-2 gap-2 pt-1">
                         <button
                           type="button"
-                          onClick={() => ubahMenu(m, { rekomendasi: !m.rekomendasi })}
+                          onClick={() => void ubahMenu(m, { tersedia: !m.tersedia })}
                           disabled={!bisaUbah || sibuk}
-                          aria-pressed={m.rekomendasi === true}
-                          aria-label={
-                            m.rekomendasi
-                              ? `Cabut rekomendasi ${m.nama}`
-                              : `Jadikan ${m.nama} rekomendasi`
-                          }
-                          title={m.rekomendasi ? "Rekomendasi" : "Jadikan rekomendasi"}
+                          aria-pressed={m.tersedia}
                           className={[
-                            "grid size-11 place-items-center rounded-[0.5rem] border transition disabled:opacity-40 sm:size-8",
-                            m.rekomendasi
-                              ? "border-aksi-700/40 bg-sela-50 text-sela-800"
-                              : "border-bersih-200 text-tinta-500",
+                            "inline-flex h-10 items-center justify-center gap-1 rounded-[0.5rem] px-2 text-[0.75rem] font-bold transition disabled:opacity-50",
+                            m.tersedia ? "bg-daun-100 text-forest-700" : "bg-sela-50 text-sela-800",
                           ].join(" ")}
                         >
-                          <IkonBintang className={m.rekomendasi ? "size-4" : "size-4 opacity-60"} />
+                          {m.tersedia ? <><IkonCentang className="size-3" /> Tersedia</> : <><IkonSilang className="size-3" /> Habis</>}
                         </button>
                         <button
                           type="button"
                           onClick={() => setSunting(m)}
                           disabled={!bisaUbah}
-                          className="h-11 rounded-[0.5rem] border border-bersih-200 px-3 text-[0.8125rem] font-bold text-tinta-700 disabled:opacity-40 sm:h-8 sm:px-2.5 sm:text-[0.6875rem]"
+                          className="h-10 rounded-[0.5rem] border border-bersih-200 px-2 text-[0.75rem] font-bold text-tinta-700 disabled:opacity-40"
                         >
-                          Ubah
+                          Ubah produk
                         </button>
                       </div>
-                    </td>
-                  </tr>
+                    </div>
+                  </li>
                 ))}
-              </tbody>
-            </table>
+              </ul>
+            )}
 
             {/*
               ── KETERANGAN JANGKAUAN + TOMBOL HALAMAN ────────────────
@@ -877,41 +862,90 @@ export function PortalAdmin({
       {tab === "biaya" && (
         <div className="max-w-xl p-4 sm:p-6">
           <p className="mb-3 text-[0.8125rem] leading-relaxed text-tinta-500">
-            Nilai ini dipakai menghitung setiap tagihan. Rumusnya: biaya layanan dari subtotal,
-            lalu pajak dari (subtotal + layanan), lalu total dibulatkan sekali per tagihan.
-            Persentase pajak bawaan 11%.
+            Atur biaya yang diterapkan pada tagihan baru. Jika biaya layanan persen lebih dari 0,
+            nilai tetap diabaikan; isi 0% untuk memakai biaya tetap.
           </p>
 
-          <dl className="space-y-2 rounded-[0.875rem] shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)] bg-bersih-0 p-4 text-[0.9375rem]">
-            <div className="flex justify-between">
-              <dt className="text-tinta-500">Pajak</dt>
-              <dd className="font-bold tabular-nums text-tinta-900">{aturan.pajakPersen}%</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-tinta-500">Biaya layanan</dt>
-              <dd className="font-bold tabular-nums text-tinta-900">
-                {aturan.layananPersen > 0 ? `${aturan.layananPersen}%` : rupiah(aturan.layananRp)}
-              </dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-tinta-500">Pembulatan</dt>
-              <dd className="font-bold tabular-nums text-tinta-900">
-                ke {rupiah(aturan.pembulatan)} terdekat
-              </dd>
-            </div>
-          </dl>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void simpanAturanBiaya();
+            }}
+            className="space-y-3 rounded-[0.875rem] bg-bersih-0 p-4 shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)]"
+          >
+            <label className="block text-[0.8125rem] font-bold text-tinta-700">
+              Pajak (%)
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="0.1"
+                required
+                value={aturanDraf.pajakPersen}
+                onChange={(e) => setAturanDraf((a) => ({ ...a, pajakPersen: Number(e.target.value) }))}
+                disabled={!bisaUbah || sibukBiaya}
+                className="mt-1 h-11 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-100 px-3 font-semibold tabular-nums text-tinta-900 outline-none focus:border-forest-700 disabled:opacity-50"
+              />
+            </label>
+            <label className="block text-[0.8125rem] font-bold text-tinta-700">
+              Biaya layanan (%) — 0 untuk memakai biaya tetap
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="0.1"
+                required
+                value={aturanDraf.layananPersen}
+                onChange={(e) => setAturanDraf((a) => ({ ...a, layananPersen: Number(e.target.value) }))}
+                disabled={!bisaUbah || sibukBiaya}
+                className="mt-1 h-11 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-100 px-3 font-semibold tabular-nums text-tinta-900 outline-none focus:border-forest-700 disabled:opacity-50"
+              />
+            </label>
+            <label className="block text-[0.8125rem] font-bold text-tinta-700">
+              Biaya layanan tetap (Rp)
+              <input
+                type="number"
+                min="0"
+                step="100"
+                required
+                value={aturanDraf.layananRp}
+                onChange={(e) => setAturanDraf((a) => ({ ...a, layananRp: Number(e.target.value) }))}
+                disabled={!bisaUbah || sibukBiaya}
+                className="mt-1 h-11 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-100 px-3 font-semibold tabular-nums text-tinta-900 outline-none focus:border-forest-700 disabled:opacity-50"
+              />
+            </label>
+            <label className="block text-[0.8125rem] font-bold text-tinta-700">
+              Pembulatan ke (Rp)
+              <input
+                type="number"
+                min="1"
+                max="1000000"
+                step="1"
+                required
+                value={aturanDraf.pembulatan}
+                onChange={(e) => setAturanDraf((a) => ({ ...a, pembulatan: Number(e.target.value) }))}
+                disabled={!bisaUbah || sibukBiaya}
+                className="mt-1 h-11 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-100 px-3 font-semibold tabular-nums text-tinta-900 outline-none focus:border-forest-700 disabled:opacity-50"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={!bisaUbah || sibukBiaya}
+              className="tombol-utama h-11 w-full justify-center px-4 text-[0.875rem] disabled:opacity-50"
+            >
+              {sibukBiaya ? "Menyimpan…" : "Simpan biaya"}
+            </button>
+            {pesanBiaya && <p role="status" className="text-[0.75rem] font-semibold text-tinta-700">{pesanBiaya}</p>}
+          </form>
 
-          <div className="mt-3 rounded-[0.875rem] shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)] bg-bersih-0 p-4">
+          <div className="mt-3 rounded-[0.875rem] bg-bersih-0 p-4 shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)]">
             <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
               Contoh pada subtotal Rp100.000
             </p>
-            <ContohBiaya aturan={aturan} />
+            <ContohBiaya aturan={aturanDraf} />
           </div>
-
           <p className="mt-3 text-[0.6875rem] leading-relaxed text-tinta-500">
-            Untuk mengubah nilai ini, ubah tabel <code className="font-mono">pengaturan</code> di
-            database atau hubungi pengembang. Halaman ini sengaja menampilkan nilainya agar kasir
-            dan pemilik memakai angka yang sama.
+            Perubahan hanya berlaku untuk tagihan yang dibuat setelah biaya disimpan.
           </p>
         </div>
       )}
@@ -944,6 +978,47 @@ export function PortalAdmin({
                   {jam.mentah}
                 </p>
 
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void simpanJam(`${jamHariKerja},${jamAkhirPekan}`);
+                  }}
+                  className="mt-3 grid gap-2"
+                >
+                  <label className="text-[0.75rem] font-bold text-tinta-700">
+                    Senin–Kamis
+                    <input
+                      type="text"
+                      value={jamHariKerja}
+                      onChange={(e) => setJamHariKerja(e.target.value)}
+                      placeholder="09.00-20.00"
+                      aria-label="Jam buka Senin sampai Kamis"
+                      disabled={!bisaUbah || sibukJam}
+                      className="mt-1 h-11 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-100 px-3 font-mono text-[0.875rem] text-tinta-900 outline-none focus:border-forest-700 disabled:opacity-50"
+                    />
+                  </label>
+                  <label className="text-[0.75rem] font-bold text-tinta-700">
+                    Jumat–Minggu
+                    <input
+                      type="text"
+                      value={jamAkhirPekan}
+                      onChange={(e) => setJamAkhirPekan(e.target.value)}
+                      placeholder="08.00-21.00"
+                      aria-label="Jam buka Jumat sampai Minggu"
+                      disabled={!bisaUbah || sibukJam}
+                      className="mt-1 h-11 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-100 px-3 font-mono text-[0.875rem] text-tinta-900 outline-none focus:border-forest-700 disabled:opacity-50"
+                    />
+                  </label>
+                  <p className="text-[0.6875rem] text-tinta-500">Format waktu: HH.MM-HH.MM</p>
+                  <button
+                    type="submit"
+                    disabled={!bisaUbah || sibukJam}
+                    className="tombol-utama h-11 px-4 text-[0.8125rem] disabled:opacity-45"
+                  >
+                    {sibukJam ? "Menyimpan…" : "Simpan jam buka"}
+                  </button>
+                </form>
+
                 {/*
                   Catatan ini HANYA muncul bila nilai tersimpan tidak
                   terbaca. Tanpa ini, pemilik yang salah ketik melihat jam
@@ -959,7 +1034,7 @@ export function PortalAdmin({
                   <button
                     type="button"
                     onClick={() => simpanJam(jam.contoh24Jam)}
-                    disabled={sibukJam || jam.buka24Jam}
+                    disabled={!bisaUbah || sibukJam || jam.buka24Jam}
                     className="tombol-utama h-11 px-3 text-[0.8125rem] disabled:opacity-45 sm:h-10"
                   >
                     Buka 24 jam
@@ -967,7 +1042,7 @@ export function PortalAdmin({
                   <button
                     type="button"
                     onClick={() => simpanJam("09.00-20.00,08.00-21.00")}
-                    disabled={sibukJam}
+                    disabled={!bisaUbah || sibukJam}
                     className="h-11 rounded-[0.625rem] border border-bersih-200 px-3 text-[0.8125rem] font-bold text-tinta-700 disabled:opacity-45 sm:h-10"
                   >
                     Kembali ke jam normal
@@ -1026,6 +1101,7 @@ export function PortalAdmin({
               kategori_id: patch.kategori_id ?? null,
               pilihan: patch.pilihan ?? [],
               rekomendasi: patch.rekomendasi === true,
+              foto_url: patch.foto_url ?? null,
             });
           }}
           sibuk={sibuk}
@@ -1042,36 +1118,7 @@ export function PortalAdmin({
       )}
       </div>
 
-      {/*
-        ── NAV BAWAH ADMIN ──────────────────────────────────────────────
-
-        Enam bagian, semuanya terlihat sekaligus. Ikon dipakai bersama label
-        karena enam tujuan terlalu banyak untuk dihafal dari ikon saja;
-        label 10px tetap terbaca di layar 360px.
-
-        Dua tab punya efek samping saat dibuka (`muat`): Penjualan mengambil
-        rangkuman + riwayat, Jam buka membaca pengaturan. Keduanya dimuat
-        SAAT DIBUKA, bukan saat halaman dimuat — admin yang datang untuk
-        mengubah harga tidak perlu menunggu kueri yang tidak dipakainya.
-      */}
-      <NavBawahStaf
-        judul="Navigasi admin"
-        aktif={tab}
-        onPilih={(k) => {
-          const tujuan = k as typeof tab;
-          setTab(tujuan);
-          if (tujuan === "penjualan") muatPenjualan();
-          if (tujuan === "jam") muatJam();
-        }}
-        item={[
-          { kunci: "penjualan", label: "Penjualan", Ikon: IkonBill },
-          { kunci: "menu", label: "Menu", Ikon: IkonMenu },
-          { kunci: "biaya", label: "Biaya", Ikon: IkonPajak },
-          { kunci: "meja", label: "Meja", Ikon: IkonMeja },
-          { kunci: "stok", label: "Stok", Ikon: IkonStok },
-          { kunci: "jam", label: "Jam", Ikon: IkonJam },
-        ]}
-      />
+      </div>
     </div>
   );
 }
@@ -1123,6 +1170,7 @@ function DialogMenu({
 }) {
   const [nama, setNama] = useState(menu?.nama ?? "");
   const [deskripsi, setDeskripsi] = useState(menu?.deskripsi ?? "");
+  const [fotoUrl, setFotoUrl] = useState(menu?.foto_url ?? "");
   const [harga, setHarga] = useState(String(menu?.harga ?? ""));
   const [kategoriId, setKategoriId] = useState<string>(
     menu?.kategori_id ? String(menu.kategori_id) : String(kategori[0]?.id ?? "")
@@ -1180,6 +1228,21 @@ function DialogMenu({
           maxLength={240}
           className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-100 px-3 text-[0.9375rem] text-tinta-900 outline-none focus:border-forest-700"
         />
+
+        <label className="mt-2.5 block text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
+          URL foto produk
+        </label>
+        <input
+          type="url"
+          value={fotoUrl}
+          onChange={(e) => setFotoUrl(e.target.value)}
+          maxLength={400}
+          placeholder="https://…"
+          className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-100 px-3 text-[0.875rem] text-tinta-900 outline-none focus:border-forest-700"
+        />
+        <p className="mt-1 text-[0.6875rem] leading-snug text-tinta-500">
+          Tautan gambar publik (JPG, PNG, atau WebP). Kosongkan jika belum ada foto.
+        </p>
 
         <div className="mt-2.5 grid grid-cols-2 gap-2">
           <div>
@@ -1337,6 +1400,7 @@ function DialogMenu({
               onSimpan({
                 nama: nama.trim(),
                 deskripsi: deskripsi.trim(),
+                foto_url: fotoUrl.trim() || null,
                 harga: angka,
                 kategori_id: kategoriId ? Number(kategoriId) : null,
                 // Selalu dikirim, termasuk array kosong: itulah caranya

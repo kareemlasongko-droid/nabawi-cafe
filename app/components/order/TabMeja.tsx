@@ -1,56 +1,61 @@
 "use client";
 
-/**
- * Tab "Meja" di portal admin — daftar meja beserta QR-nya.
- *
- * ── KENAPA DI ADMIN, BUKAN DI KASIR ───────────────────────────────────
- *
- * Ini pekerjaan penyiapan, bukan pekerjaan jam sibuk: cetak QR sekali,
- * tempel di meja, selesai. Menaruhnya di portal kasir berarti kasir harus
- * melewati satu tab yang tidak ia pakai saat antrean panjang.
- *
- * ── ISI QR ────────────────────────────────────────────────────────────
- *
- * `…/order?meja=<nomor>` — tamu memindai, langsung mendarat di halaman
- * pesan untuk meja itu. Tanpa parameter, tamu harus memilih mejanya
- * sendiri, dan salah pilih berarti makanan diantar ke meja orang.
- *
- * ── ALAMAT DASAR ──────────────────────────────────────────────────────
- *
- * Diambil dari `window.location.origin` saat komponen berjalan, bukan dari
- * variabel lingkungan yang ditulis tangan. Alasannya praktis: alamat
- * production sudah pernah berubah (Vercel → Workers), dan QR yang
- * tercetak dengan alamat lama adalah kertas mati yang baru ketahuan
- * setelah ditempel di 20 meja.
- */
-
-import { useEffect, useMemo, useState } from "react";
+/** Kelola label meja dan QR yang mengarah ke label tersebut. */
+import { useEffect, useState } from "react";
 import type { Meja } from "@/app/lib/order/tipe";
 import { GambarQr } from "./GambarQr";
 
 export function TabMeja({ meja }: { meja: Meja[] }) {
-  /**
-   * Alamat dasar baru diketahui di browser.
-   *
-   * `null` pada render pertama (server tidak punya `window`), lalu diisi
-   * efek. QR tidak digambar sebelum alamatnya ada — lebih baik kartu kosong
-   * sekejap daripada QR yang isinya `undefined`.
-   */
   const [dasar, setDasar] = useState<string | null>(null);
+  const [daftarMeja, setDaftarMeja] = useState(meja);
+  const [drafNama, setDrafNama] = useState<Record<number, string>>({});
+  const [sibukId, setSibukId] = useState<number | null>(null);
+  const [pesan, setPesan] = useState("");
 
   useEffect(() => {
     setDasar(window.location.origin);
   }, []);
 
-  const jumlah = meja.length;
-  const perArea = useMemo(() => {
-    const peta = new Map<string, Meja[]>();
-    for (const m of meja) {
-      const kunci = m.area?.trim() || "Tanpa area";
-      peta.set(kunci, [...(peta.get(kunci) ?? []), m]);
-    }
-    return [...peta.entries()];
+  useEffect(() => {
+    setDaftarMeja(meja);
   }, [meja]);
+
+  async function simpanNama(m: Meja) {
+    const nomor = (drafNama[m.id] ?? m.nomor).trim();
+    if (!nomor || nomor.length > 40) {
+      setPesan("Nama meja wajib diisi dan maksimal 40 karakter.");
+      return;
+    }
+    if (daftarMeja.some((x) => x.id !== m.id && x.nomor.toLocaleLowerCase("id-ID") === nomor.toLocaleLowerCase("id-ID"))) {
+      setPesan("Nama meja itu sudah dipakai meja lain.");
+      return;
+    }
+    if (nomor === m.nomor) return;
+
+    setSibukId(m.id);
+    setPesan("");
+    try {
+      const res = await fetch("/api/order/meja", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: m.id, nomor }),
+      });
+      const j = await res.json();
+      if (!res.ok) {
+        setPesan(j.pesan ?? "Nama meja gagal disimpan.");
+        return;
+      }
+      setDaftarMeja((daftar) => daftar.map((x) => (x.id === m.id ? { ...x, nomor } : x)));
+      setDrafNama((draf) => ({ ...draf, [m.id]: nomor }));
+      setPesan(`Nama meja disimpan. QR untuk ${nomor} sudah diperbarui; cetak ulang label QR.`);
+    } catch {
+      setPesan("Koneksi terputus. Nama meja belum tersimpan.");
+    } finally {
+      setSibukId(null);
+    }
+  }
+
+  const jumlah = daftarMeja.length;
 
   return (
     <section className="mx-auto max-w-[64rem] px-4 py-4 sm:px-6">
@@ -58,15 +63,9 @@ export function TabMeja({ meja }: { meja: Meja[] }) {
         <div>
           <h2 className="text-[1.0625rem] font-extrabold text-tinta-900">Meja &amp; QR</h2>
           <p className="mt-0.5 text-[0.8125rem] leading-snug text-tinta-500">
-            {jumlah} meja. Tempel QR di meja — tamu memindai, lalu langsung memesan untuk meja itu.
+            {jumlah} meja. Ubah nama meja lalu simpan; QR akan mengikuti nama baru.
           </p>
         </div>
-
-        {/*
-          Tombol cetak menyembunyikan dirinya sendiri saat dicetak
-          (`print:hidden`) — kalau tidak, tombolnya ikut tercetak di setiap
-          lembar dan tampak seperti bagian dari kartu meja.
-        */}
         <button
           type="button"
           onClick={() => window.print()}
@@ -77,82 +76,74 @@ export function TabMeja({ meja }: { meja: Meja[] }) {
         </button>
       </div>
 
-      {/*
-        Petunjuk cetak, bukan hiasan: tanpa `print-color-adjust`, latar
-        kartu tidak tercetak dan QR tetap terbaca — tetapi tanpa penjelasan
-        ini, admin akan mengira hasil cetaknya rusak.
-      */}
       <p className="mb-4 rounded-[0.625rem] border border-bersih-200 bg-cream-50 px-3 py-2 text-[0.6875rem] leading-snug text-tinta-500 print:hidden">
-        Menekan &ldquo;Cetak semua QR&rdquo; membuka dialog cetak. Pilih <strong>Save as PDF</strong>{" "}
-        untuk menyimpan, atau cetak langsung ke kertas label. Satu meja satu kartu.
+        Setiap kartu berisi QR untuk satu meja. Setelah nama meja diubah, cetak ulang QR dan ganti label yang lama.
       </p>
+
+      {pesan && (
+        <p role="status" className="mb-3 rounded-[0.625rem] bg-daun-100 px-3 py-2 text-[0.75rem] font-semibold text-forest-900 print:hidden">
+          {pesan}
+        </p>
+      )}
 
       {jumlah === 0 ? (
         <div className="rounded-[0.875rem] border border-dashed border-bersih-300 bg-cream-100/60 px-4 py-10 text-center">
           <p className="text-[0.9375rem] font-semibold text-tinta-500">Belum ada meja.</p>
-          <p className="mt-1 text-[0.8125rem] text-tinta-500">
-            Tambahkan meja di database, lalu muat ulang halaman ini.
-          </p>
+          <p className="mt-1 text-[0.8125rem] text-tinta-500">Tambahkan meja di database, lalu muat ulang halaman ini.</p>
         </div>
       ) : (
-        perArea.map(([area, daftar]) => (
-          <div key={area} className="mb-5">
-            <h3 className="mb-2 text-[0.6875rem] font-bold uppercase tracking-[0.14em] text-tinta-500">
-              {area}
-            </h3>
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+          {daftarMeja.map((m) => {
+            const nama = drafNama[m.id] ?? m.nomor;
+            const teks = dasar ? `${dasar}/order?meja=${encodeURIComponent(m.nomor)}` : "";
+            return (
+              <li
+                key={m.id}
+                className="flex min-w-0 flex-col items-center rounded-[0.875rem] border border-bersih-200 bg-bersih-0 px-3 py-3 text-center shadow-[0_1px_2px_rgb(22_19_15/0.04)] break-inside-avoid print:border-bersih-300 print:shadow-none"
+              >
+                <label className="w-full text-left text-[0.6875rem] font-bold text-tinta-500 print:hidden">
+                  Nama meja
+                  <input
+                    type="text"
+                    value={nama}
+                    maxLength={40}
+                    onChange={(e) => setDrafNama((draf) => ({ ...draf, [m.id]: e.target.value }))}
+                    disabled={sibukId === m.id}
+                    className="mt-1 h-10 w-full rounded-[0.5rem] border border-bersih-200 bg-cream-50 px-2 text-[0.875rem] font-bold text-tinta-900 outline-none focus:border-forest-700 disabled:opacity-50"
+                  />
+                </label>
+                <p className="hidden text-[1.0625rem] font-extrabold leading-none text-forest-900 print:block">
+                  Meja {m.nomor}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void simpanNama(m)}
+                  disabled={sibukId === m.id || nama.trim() === m.nomor}
+                  className="mt-2 h-9 w-full rounded-[0.5rem] border border-bersih-200 text-[0.6875rem] font-bold text-tinta-700 hover:bg-bersih-100 disabled:opacity-40 print:hidden"
+                >
+                  {sibukId === m.id ? "Menyimpan…" : "Simpan nama"}
+                </button>
 
-            {/*
-              Grid 2 kolom di ponsel, 3–4 di layar lebar. Kartu berisi QR
-              butuh lebar minimal ~150px agar QR tetap bisa dipindai dari
-              kertas; kartu yang lebih sempit menghasilkan QR 21mm yang
-              gagal dibaca kamera ponsel murah.
-            */}
-            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-              {daftar.map((m) => {
-                const teks = dasar ? `${dasar}/order?meja=${encodeURIComponent(m.nomor)}` : "";
-                return (
-                  <li
-                    key={m.id}
-                    /* `break-inside-avoid`: kartu tidak boleh terpotong dua halaman. */
-                    className="flex flex-col items-center rounded-[0.875rem] border border-bersih-200 bg-bersih-0 px-3 py-3 text-center shadow-[0_1px_2px_rgb(22_19_15/0.04)] break-inside-avoid print:border-bersih-300 print:shadow-none"
-                  >
-                    <p className="text-[1.0625rem] font-extrabold leading-none text-forest-900">
-                      Meja {m.nomor}
-                    </p>
-                    <p className="mt-0.5 text-[0.6875rem] text-tinta-500">{m.area}</p>
-
-                    <div className="my-2">
-                      {dasar ? (
-                        <GambarQr teks={teks} ukuran={132} label={`QR untuk meja ${m.nomor}`} />
-                      ) : (
-                        <div className="size-[132px] rounded-[0.5rem] bg-bersih-100" />
-                      )}
-                    </div>
-
-                    <p className="text-[0.625rem] leading-tight text-tinta-500">
-                      Pindai untuk memesan
-                    </p>
-                    <p className="mt-1 text-[0.625rem] text-tinta-500">
-                      {m.kapasitas} kursi · {m.aktif ? "aktif" : "nonaktif"}
-                    </p>
-
-                    {/*
-                      URL lengkap ditampilkan supaya admin bisa memeriksa
-                      alamatnya SEBELUM mencetak 20 lembar. Kalau alamat
-                      dasarnya salah, ini satu-satunya tempat yang
-                      menunjukkannya.
-                    */}
-                    {teks && (
-                      <p className="mt-1 w-full break-all font-mono text-[0.5625rem] leading-tight text-tinta-500/80 print:hidden">
-                        {teks}
-                      </p>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))
+                <div className="my-2">
+                  {dasar ? (
+                    <GambarQr teks={teks} ukuran={132} label={`QR untuk meja ${m.nomor}`} />
+                  ) : (
+                    <div className="size-[132px] rounded-[0.5rem] bg-bersih-100" />
+                  )}
+                </div>
+                <p className="text-[0.625rem] leading-tight text-tinta-500">Pindai untuk memesan</p>
+                <p className="mt-1 text-[0.625rem] text-tinta-500">
+                  {m.kapasitas} kursi · {m.aktif ? "aktif" : "nonaktif"}
+                </p>
+                {teks && (
+                  <p className="mt-1 w-full break-all font-mono text-[0.5625rem] leading-tight text-tinta-500/80 print:hidden">
+                    {teks}
+                  </p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       )}
     </section>
   );
