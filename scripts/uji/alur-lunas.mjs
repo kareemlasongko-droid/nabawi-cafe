@@ -44,6 +44,10 @@ const TABEL = {
       pilihan: null,
     },
   ],
+  resep_menu: [{ id: 1, menu_id: 100, bahan_id: 1, jumlah: 100, perkiraan: false }],
+  bahan: [{ id: 1, nama: "Beras", satuan: "g", harga_satuan: 100, stok_minimum: 0, aktif: true }],
+  gerakan_stok: [{ id: 1, bahan_id: 1, jenis: "awal", jumlah: 10000, harga_satuan: 100, nilai: 1000000 }],
+  hpp_pesanan: [],
   kategori_menu: [{ id: 1, nama: "Nasi", urutan: 1, ikon: null }],
   tagihan: [],
   pesanan: [],
@@ -248,6 +252,11 @@ cek(
   terlihat?.items?.[0]?.nama_saat_pesan === "Nasi Goreng Kebuli" &&
     terlihat?.items?.[0]?.jumlah === 2,
   `${terlihat?.items?.[0]?.nama_saat_pesan} x${terlihat?.items?.[0]?.jumlah}`,
+);
+cek("HPP dicatat saat lunas", TABEL.hpp_pesanan.some((b) => b.pesanan_id === pesanan.id));
+cek(
+  "stok resep berkurang menurut jumlah terjual",
+  TABEL.gerakan_stok.some((b) => b.pesanan_id === pesanan.id && b.jumlah === -200),
 );
 
 const tagSetelah = TABEL.tagihan.find((t) => t.id === pesanan.tagihan_id);

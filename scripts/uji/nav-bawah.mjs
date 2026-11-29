@@ -151,6 +151,7 @@ async function main() {
   cek("admin: katalog menu berbentuk kartu responsif", sumberAdmin.includes("<ul className=\"grid grid-cols-1 gap-3") && sumberAdmin.includes("<li"));
   cek("admin: kartu menampilkan foto produk dari foto_url", sumberAdmin.includes("src={m.foto_url}") && sumberAdmin.includes("object-cover"));
   cek("admin: foto produk dapat diatur di editor menu", sumberAdmin.includes("URL foto produk") && sumberAdmin.includes("foto_url: fotoUrl.trim() || null"));
+  cek("admin: kartu menu menampilkan HPP bahan +10%", sumberAdmin.includes("TAMBAHAN_HPP_PERSEN") && sumberAdmin.includes("hppDenganTambahan(dataHpp.hpp)"));
   cek("admin: pengaturan biaya dapat disimpan", sumberAdmin.includes("/api/order/biaya") && routeBiaya.includes("export async function PATCH"));
   cek("admin: jam buka memiliki input hari kerja dan akhir pekan", sumberAdmin.includes("jamHariKerja") && sumberAdmin.includes("jamAkhirPekan"));
   cek("admin: daftar meja tidak menampilkan area", !/m\.area/.test(sumberMeja));

@@ -14,7 +14,7 @@ import { PemilihMeja } from "../components/menu/PemilihMeja";
 import { SaringanKategori } from "../components/menu/SaringanKategori";
 import { Navbar } from "../components/Navbar";
 import { LayarMasalah } from "../components/LayarMasalah";
-import { ambilMenu } from "../lib/order/data";
+import { ambilMenuDijual } from "../lib/order/data";
 import { ambilMeja } from "../lib/order/katalog";
 import { bacaPilihan, urutkanMenu } from "../lib/order/aturan";
 import { aturanSaring, kelompokkanMenu } from "../lib/order/saring";
@@ -134,7 +134,7 @@ function ikonKategori(id: number | null | undefined) {
 type Ringkas = { id: number };
 
 export default async function HalamanMenu() {
-  const res = await ambilMenu();
+  const res = await ambilMenuDijual();
   if (!res.ok) {
     return (
       <LayarMasalah

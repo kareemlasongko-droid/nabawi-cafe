@@ -30,6 +30,8 @@ import {
   statusStok,
   statusBahan,
   marginKotor,
+  hppDenganTambahan,
+  TAMBAHAN_HPP_PERSEN,
 } from "../../app/lib/order/hpp.ts";
 
 let lulus = 0;
@@ -181,6 +183,9 @@ const total = totalHpp([
 ]);
 cek("total HPP = jumlah nilai baris", total === 4950, String(total));
 cek("tanpa bahan → total 0", totalHpp([]) === 0);
+cek("tambahan HPP default 10%", TAMBAHAN_HPP_PERSEN === 10);
+cek("HPP + 10% dihitung dari biaya bahan", hppDenganTambahan(10000) === 11000);
+cek("HPP + 10% dibulatkan ke rupiah", hppDenganTambahan(12345) === 13580);
 
 /*
   Total dijumlah dari NILAI PER BARIS yang sudah dibulatkan, bukan dari

@@ -189,6 +189,10 @@ export function PortalPelanggan({
     posisi gulir — tamu yang sedang memilih kehilangan tempatnya.
   */
   const [daftarMenu, setDaftarMenu] = useState<Menu[]>(menu);
+  const idMenuLayakRef = useRef(new Set(menu.map((m) => m.id)));
+  useEffect(() => {
+    idMenuLayakRef.current = new Set(daftarMenu.map((m) => m.id));
+  }, [daftarMenu]);
   const [bukaKeranjang, setBukaKeranjang] = useState(false);
   /** Sudahkah `?menu=` diproses? Sekali saja per pemuatan halaman. */
   const menuAwalDiproses = useRef(false);
@@ -307,6 +311,17 @@ export function PortalPelanggan({
           menu?: { id: number; tersedia: boolean; rekomendasi?: boolean }[];
         };
         if (!hidup || !Array.isArray(j.menu)) return;
+
+        // Resep bisa diubah admin saat halaman pelanggan masih terbuka.
+        // Bila himpunan menu layak jual berubah, muat ulang props katalog;
+        // ini sekaligus memastikan produk tanpa resep segera hilang.
+        const idsBaru = new Set(j.menu.map((m) => m.id));
+        const idsLama = idMenuLayakRef.current;
+        const berubah = idsBaru.size !== idsLama.size || [...idsBaru].some((id) => !idsLama.has(id));
+        if (berubah) {
+          window.location.reload();
+          return;
+        }
 
         const peta = new Map(j.menu.map((m) => [m.id, m]));
         setDaftarMenu((lama) =>

@@ -193,6 +193,27 @@ for (const nama of [
 }
 
 /*
+  Beberapa alur HTTP memesan menu ber-id tetap. Beri resep uji sederhana
+  hanya pada menu-menu tersebut; semua menu lain tetap tanpa resep dan
+  karena itu memang tidak muncul di katalog untuk dijual.
+*/
+for (const menu_id of [1, 3, 23, 33, 59, 100]) {
+  if (menu_.some((m) => m.id === menu_id)) {
+    tabel.resep_menu.push({ id: menu_id, menu_id, bahan_id: 1, jumlah: 1, perkiraan: false });
+  }
+}
+// Saldo cukup untuk alur uji yang memakai resep sintetis di atas.
+tabel.gerakan_stok.push({
+  id: 1,
+  bahan_id: 1,
+  jenis: "awal",
+  jumlah: 100000,
+  harga_satuan: bahan[0].harga_satuan,
+  nilai: 100000 * bahan[0].harga_satuan,
+  oleh: "uji",
+});
+
+/*
   `pengaturan` berbentuk KUNCI–NILAI (bukan satu baris berkolom), sesuai
   `ambilAturan()` di katalog.ts. Nilainya sengaja sama dengan ATURAN_BAWAAN
   supaya uji yang menghitung tagihan tidak bergantung pada isi tiruan.

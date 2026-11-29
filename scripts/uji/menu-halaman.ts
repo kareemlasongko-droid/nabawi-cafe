@@ -20,6 +20,7 @@
  */
 import { urutkanMenu } from "../../app/lib/order/aturan";
 import { aturanSaring, kelompokkanMenu as kelompokkan } from "../../app/lib/order/saring";
+import { hanyaMenuDenganResep } from "../../app/lib/order/menu-jual";
 import type { KategoriMenu, Menu } from "../../app/lib/order/tipe";
 
 
@@ -156,6 +157,16 @@ const setiapAturanSah = kotor.split("}").filter(Boolean).every((a) => polaAturan
 cek("setiap aturan berbentuk sah", setiapAturanSah, kotor);
 cek("id ganda tidak menggandakan aturan", (aturanSaring([{ id: 1 }, { id: 1 }]).match(/display:block/g) ?? []).length === 1);
 cek("tanpa kategori", aturanSaring([]) === "");
+
+// ── 11. Produk tanpa resep tidak masuk katalog untuk dijual ───────────
+const menuDijual = hanyaMenuDenganResep(MENU, [
+  { menu_id: 1 },
+  { menu_id: 4 },
+  { menu_id: 7 },
+]);
+cek("hanya menu yang punya resep tampil dijual", menuDijual.map((m) => m.id).join(",") === "1,4,7");
+cek("menu tanpa resep tetap tersedia untuk pengaturan/admin", MENU.some((m) => m.id === 2));
+cek("resep kosong tidak meloloskan menu", hanyaMenuDenganResep(MENU, []).length === 0);
 
 console.log(`\n/ menu  ${lulus} lulus, ${gagal.length} gagal`);
 for (const g of gagal) console.log("  GAGAL:", g);

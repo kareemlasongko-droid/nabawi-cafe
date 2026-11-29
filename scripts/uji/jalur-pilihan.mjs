@@ -32,6 +32,8 @@ const TABEL = {
       pilihan: [], // akan diubah oleh uji ini
     },
   ],
+  resep_menu: [{ id: 1, menu_id: 100, bahan_id: 1, jumlah: 100, perkiraan: false }],
+  kategori_menu: [{ id: 1, nama: "Makanan Utama", urutan: 1 }],
   tagihan: [],
   pesanan: [],
   item_pesanan: [],
@@ -104,7 +106,7 @@ process.env.SUPABASE_URL = `http://127.0.0.1:${port}`;
 process.env.SUPABASE_SERVICE_KEY = "kunci-uji-lokal";
 
 const { simpanMenu } = await import("../../app/lib/order/menu-admin.ts");
-const { buatPesanan } = await import("../../app/lib/order/data.ts");
+const { buatPesanan, ambilMenuDijual } = await import("../../app/lib/order/data.ts");
 
 let lulus = 0;
 let gagal = 0;
@@ -118,7 +120,15 @@ const cek = (nama, syarat, detail = "") => {
   }
 };
 
-console.log("── Admin menambah add-on ──");
+console.log("── Hanya menu dengan resep muncul untuk dijual ──");
+const katalogDenganResep = await ambilMenuDijual();
+cek("produk ber-resep masuk katalog jual", katalogDenganResep.ok && katalogDenganResep.data.menu.length === 1);
+const resepUntukKatalog = TABEL.resep_menu.pop();
+const katalogTanpaResep = await ambilMenuDijual();
+cek("produk tanpa resep dikeluarkan dari katalog jual", katalogTanpaResep.ok && katalogTanpaResep.data.menu.length === 0);
+TABEL.resep_menu.push(resepUntukKatalog);
+
+console.log("\n── Admin menambah add-on ──");
 const r1 = await simpanMenu(100, {
   pilihan: [
     { nama: "Sambal Matah", tambah: 0 },
@@ -161,6 +171,11 @@ const pesan = (pilihan) =>
 
 const tanpa = await pesan([]);
 cek("tanpa pilih add-on ditolak", tanpa.ok === false, tanpa.ok ? "" : tanpa.pesan);
+
+const resepUji = TABEL.resep_menu.pop();
+const takAdaResep = await pesan(["Salted Egg"]);
+cek("menu tanpa resep ditolak di server", takAdaResep.ok === false);
+TABEL.resep_menu.push(resepUji);
 
 const asing = await pesan(["Sambal Nuklir"]);
 cek("add-on asing ditolak", asing.ok === false);
