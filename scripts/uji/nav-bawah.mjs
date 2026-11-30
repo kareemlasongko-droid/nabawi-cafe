@@ -154,8 +154,8 @@ async function main() {
   cek("admin: foto produk dapat diatur di editor menu", sumberAdmin.includes("URL foto produk") && sumberAdmin.includes("foto_url: fotoUrl.trim() || null"));
   cek("admin: kartu menu menampilkan HPP bahan +10%", sumberAdmin.includes("TAMBAHAN_HPP_PERSEN") && sumberAdmin.includes("hppDenganTambahan(dataHpp.hpp)"));
   cek("admin: halaman default membuka Penjualan dan memuat datanya", /const \[tab, setTab\] = useState<[^;]+>\("penjualan"\)/.test(sumberAdmin) && sumberAdmin.includes('if (tab === "penjualan") void muatPenjualan();'));
-  cek("admin: setelah menu baru disimpan langsung membuka tab stok", sumberAdmin.includes("setMenuResepAwalId(dibuat.id)") && sumberAdmin.includes('setTab("stok")'));
-  cek("stok: tab resep otomatis memilih menu yang baru dibuat", sumberStok.includes('menuIdAwal ? "resep" : "bahan"') && sumberStok.includes("useState<number | null>(menuIdAwal)"));
+  cek("admin: menu menautkan resep baru/reusable lewat dialog", sumberAdmin.includes('label: "Resep"') && sumberAdmin.includes("resep: resepMenu.filter"));
+  cek("stok: master bahan punya kategori dinamis", sumberStok.includes("kategoriBahan={kategori}") && sumberStok.includes("Filter kategori"));
   cek("admin: pengaturan biaya dapat disimpan", sumberAdmin.includes("/api/order/biaya") && routeBiaya.includes("export async function PATCH"));
   cek("admin: jam buka memiliki input hari kerja dan akhir pekan", sumberAdmin.includes("jamHariKerja") && sumberAdmin.includes("jamAkhirPekan"));
   cek("admin: daftar meja tidak menampilkan area", !/m\.area/.test(sumberMeja));

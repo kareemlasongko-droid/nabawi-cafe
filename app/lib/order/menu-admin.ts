@@ -121,6 +121,21 @@ export async function simpanMenu(
   return { ok: true, data: res.data };
 }
 
+/** Hapus menu hanya jika belum tercatat pada pesanan historis. */
+export async function hapusMenu(id: number): Promise<{ ok: true } | { ok: false; pesan: string }> {
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, pesan: "Menu tidak sah." };
+  const [menu, items] = await Promise.all([
+    db<{ id: number; nama: string }[]>("menu", { q: `select=id,nama&id=eq.${id}` }),
+    db<{ id: number; pesanan_id: number }[]>("item_pesanan", { q: `select=id,pesanan_id&menu_id=eq.${id}` }),
+  ]);
+  if (!menu.ok) return { ok: false, pesan: menu.pesan };
+  if (!items.ok) return { ok: false, pesan: items.pesan };
+  if (!menu.data[0]) return { ok: false, pesan: "Menu tidak ditemukan." };
+  if (items.data.length) return { ok: false, pesan: `Menu “${menu.data[0].nama}” tercatat pada ${items.data.length} baris pesanan (pesanan #${[...new Set(items.data.map((x) => x.pesanan_id))].join(", #")}). Demi menjaga riwayat, menu tidak dihapus.` };
+  const r = await db("menu", { method: "DELETE", q: `id=eq.${id}` });
+  return r.ok ? { ok: true } : { ok: false, pesan: r.pesan };
+}
+
 /** Tambah menu baru. */
 export async function tambahMenu(
   data: unknown

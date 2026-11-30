@@ -28,11 +28,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { rupiah } from "@/app/lib/order/tipe";
 
 // ── Tipe respons API (bentuk persis yang dikirim /api/order/stok) ──────
+type KategoriBahan = { id: number; nama: string; jumlah_bahan: number };
+
 type Bahan = {
   id: number;
   nama: string;
   satuan: string;
   kategori: string;
+  kategori_id: number;
   harga_satuan: number;
   stok_minimum: number;
   aktif: boolean;
@@ -40,6 +43,8 @@ type Bahan = {
   stok: number;
   status: "belum_dicatat" | "habis" | "kritis" | "cukup";
   nilai: number;
+  jumlah_resep?: number;
+  resep_terkait?: string[];
 };
 
 type Resep = {
@@ -90,18 +95,7 @@ type Gerakan = {
   dibuat_at: string;
 };
 
-type Bagian = "bahan" | "resep" | "catat" | "hpp";
-
-const KATEGORI_BAHAN = [
-  "Daging & protein",
-  "Sayuran",
-  "Bumbu",
-  "Karbohidrat",
-  "Susu & telur",
-  "Minyak & saus",
-  "Minuman",
-  "Lainnya",
-] as const;
+type Bagian = "bahan" | "catat" | "hpp";
 
 const LABEL_JENIS: Record<string, string> = {
   beli: "Beli",
@@ -111,8 +105,8 @@ const LABEL_JENIS: Record<string, string> = {
   buang: "Dibuang",
 };
 
-export function TabStok({ menuIdAwal = null }: { menuIdAwal?: number | null }) {
-  const [bagian, setBagian] = useState<Bagian>(menuIdAwal ? "resep" : "bahan");
+export function TabStok() {
+  const [bagian, setBagian] = useState<Bagian>("bahan");
 
   return (
     <div className="grid gap-4 p-4 sm:p-6">
@@ -120,7 +114,6 @@ export function TabStok({ menuIdAwal = null }: { menuIdAwal?: number | null }) {
         {(
           [
             ["bahan", "Bahan"],
-            ["resep", "Resep"],
             ["catat", "Catat"],
             ["hpp", "HPP"],
           ] as [Bagian, string][]
@@ -143,7 +136,6 @@ export function TabStok({ menuIdAwal = null }: { menuIdAwal?: number | null }) {
       </div>
 
       {bagian === "bahan" && <BagianBahan />}
-      {bagian === "resep" && <BagianResep menuIdAwal={menuIdAwal} />}
       {bagian === "catat" && <BagianCatat />}
       {bagian === "hpp" && <BagianHpp />}
     </div>
@@ -156,22 +148,31 @@ export function TabStok({ menuIdAwal = null }: { menuIdAwal?: number | null }) {
 
 function BagianBahan() {
   const [bahan, setBahan] = useState<Bahan[] | null>(null);
+  const [kategori, setKategori] = useState<KategoriBahan[]>([]);
   const [pesan, setPesan] = useState("");
   const [sibuk, setSibuk] = useState(false);
   const [formBuka, setFormBuka] = useState(false);
+  const [bahanSunting, setBahanSunting] = useState<Bahan | null>(null);
+  const [kategoriBuka, setKategoriBuka] = useState(false);
+  const [kategoriBaru, setKategoriBaru] = useState("");
   const [cari, setCari] = useState("");
+  const [filterKategori, setFilterKategori] = useState("semua");
   const [kategoriSibuk, setKategoriSibuk] = useState<number | null>(null);
 
   const muat = useCallback(async () => {
     setPesan("");
     try {
-      const r = await fetch("/api/order/stok?lihat=bahan", { cache: "no-store" });
-      const j = await r.json();
-      if (!r.ok) {
-        setPesan(j.pesan ?? "Daftar bahan gagal dibaca.");
+      const [r, kr] = await Promise.all([
+        fetch("/api/order/stok?lihat=bahan", { cache: "no-store" }),
+        fetch("/api/order/stok?lihat=kategori_bahan", { cache: "no-store" }),
+      ]);
+      const [j, kj] = await Promise.all([r.json(), kr.json()]);
+      if (!r.ok || !kr.ok) {
+        setPesan(j.pesan ?? kj.pesan ?? "Daftar bahan gagal dibaca.");
         return;
       }
       setBahan(j.bahan ?? []);
+      setKategori(kj.kategori ?? []);
     } catch {
       setPesan("Koneksi terputus. Daftar bahan belum diperbarui.");
     }
@@ -183,10 +184,11 @@ function BagianBahan() {
 
   const bahanTersaring = useMemo(() => {
     const q = cari.trim().toLocaleLowerCase("id-ID");
-    return (bahan ?? []).filter(
-      (b) => !q || b.nama.toLocaleLowerCase("id-ID").includes(q) || (b.kategori ?? "Lainnya").toLocaleLowerCase("id-ID").includes(q),
-    );
-  }, [bahan, cari]);
+    return (bahan ?? []).filter((b) => {
+      const cocokTeks = !q || b.nama.toLocaleLowerCase("id-ID").includes(q) || (b.kategori ?? "Lainnya").toLocaleLowerCase("id-ID").includes(q);
+      return cocokTeks && (filterKategori === "semua" || String(b.kategori_id) === filterKategori);
+    });
+  }, [bahan, cari, filterKategori]);
   const hampirHabis = useMemo(
     () => bahanTersaring.filter((b) => b.aktif && b.status === "kritis"),
     [bahanTersaring],
@@ -201,29 +203,47 @@ function BagianBahan() {
   );
   const kelompokKategori = useMemo(
     () =>
-      KATEGORI_BAHAN.map((kategori) => ({
-        kategori,
-        bahan: bahanTersaring.filter((b) => (b.kategori || "Lainnya") === kategori),
+      kategori.map((k) => ({
+        kategori: k.nama,
+        bahan: bahanTersaring.filter((b) => b.kategori_id === k.id),
       })).filter((kelompok) => kelompok.bahan.length > 0),
-    [bahanTersaring],
+    [bahanTersaring, kategori],
   );
   const nilaiTotal = useMemo(() => (bahan ?? []).reduce((n, b) => n + b.nilai, 0), [bahan]);
 
-  const ubahKategori = async (b: Bahan, kategori: string) => {
+  const kirimAksiKategori = async (aksi: string, data: Record<string, unknown>) => {
+    try {
+      const r = await fetch("/api/order/stok", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ aksi, ...data }),
+      });
+      const j = await r.json();
+      if (!r.ok) { setPesan(j.pesan ?? "Kategori gagal diperbarui."); return false; }
+      setPesan("");
+      await muat();
+      return true;
+    } catch {
+      setPesan("Koneksi terputus. Kategori belum diperbarui.");
+      return false;
+    }
+  };
+
+  const ubahKategori = async (b: Bahan, kategori_id: number) => {
     setKategoriSibuk(b.id);
     setPesan("");
     try {
       const r = await fetch("/api/order/stok", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ aksi: "ubah_bahan", id: b.id, kategori }),
+        body: JSON.stringify({ aksi: "ubah_bahan", id: b.id, kategori_id }),
       });
       const j = await r.json();
       if (!r.ok) {
         setPesan(j.pesan ?? "Kategori bahan gagal diperbarui.");
         return;
       }
-      setBahan((daftar) => (daftar ?? []).map((item) => item.id === b.id ? { ...item, kategori } : item));
+      const namaKategori = kategori.find((k) => k.id === kategori_id)?.nama ?? b.kategori;
+      setBahan((daftar) => (daftar ?? []).map((item) => item.id === b.id ? { ...item, kategori_id, kategori: namaKategori } : item));
     } catch {
       setPesan("Koneksi terputus. Kategori bahan belum diperbarui.");
     } finally {
@@ -239,6 +259,13 @@ function BagianBahan() {
         </p>
         <button
           type="button"
+          onClick={() => setKategoriBuka((b) => !b)}
+          className="h-9 rounded-[0.625rem] border border-bersih-200 px-3 text-[0.75rem] font-bold text-tinta-700"
+        >
+          Kategori
+        </button>
+        <button
+          type="button"
           onClick={() => setFormBuka((b) => !b)}
           className="tombol-utama h-9 px-3 text-[0.8125rem]"
         >
@@ -248,13 +275,57 @@ function BagianBahan() {
 
       {pesan && <KotakPesan pesan={pesan} />}
 
+      {kategoriBuka && (
+        <section className="rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-3">
+          <h3 className="mb-2 text-[0.8125rem] font-extrabold text-tinta-900">Kategori bahan baku</h3>
+          <form
+            className="mb-2 flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!kategoriBaru.trim()) return;
+              void kirimAksiKategori("kategori_bahan", { nama: kategoriBaru }).then((ok) => { if (ok) setKategoriBaru(""); });
+            }}
+          >
+            <input value={kategoriBaru} onChange={(e) => setKategoriBaru(e.target.value)} maxLength={60} placeholder="Nama kategori baru" className="h-10 min-w-0 flex-1 rounded border border-bersih-200 px-2 text-sm" />
+            <button className="tombol-utama px-3 text-xs">Tambah</button>
+          </form>
+          <ul className="divide-y divide-bersih-100">
+            {kategori.map((k) => (
+              <li key={k.id} className="flex items-center gap-2 py-2 text-xs">
+                <span className="min-w-0 flex-1 font-semibold">{k.nama} <span className="font-normal text-tinta-500">({k.jumlah_bahan} bahan)</span></span>
+                <button type="button" className="font-bold text-tinta-700" onClick={() => {
+                  const nama = window.prompt("Ubah nama kategori", k.nama);
+                  if (nama?.trim() && nama.trim() !== k.nama) void kirimAksiKategori("ubah_kategori_bahan", { id: k.id, nama });
+                }}>Edit</button>
+                <button type="button" className="font-bold text-sela-800" onClick={() => {
+                  const namaBahanTerkait = (bahan ?? []).filter((b) => b.kategori_id === k.id).map((b) => b.nama);
+                  const relasi = k.jumlah_bahan ? `Kategori ini masih dipakai oleh: ${namaBahanTerkait.join(", ") || `${k.jumlah_bahan} bahan`}. Pindahkan bahan tersebut dulu.\n\n` : "";
+                  if (window.confirm(`${relasi}Hapus kategori “${k.nama}”?`)) void kirimAksiKategori("hapus_kategori_bahan", { id: k.id });
+                }}>Hapus</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {formBuka && (
         <FormBahan
+          kategoriBahan={kategori}
           onSelesai={() => {
             setFormBuka(false);
             muat();
           }}
           onPesan={setPesan}
+        />
+      )}
+
+      {bahanSunting && (
+        <EditBahan
+          bahan={bahanSunting}
+          kategoriBahan={kategori}
+          onTutup={() => setBahanSunting(null)}
+          onPesan={setPesan}
+          onSelesai={() => { setBahanSunting(null); void muat(); }}
         />
       )}
 
@@ -268,6 +339,16 @@ function BagianBahan() {
             placeholder="Cari nama atau kategori bahan…"
             className="w-full bg-transparent text-[0.8125rem] outline-none"
           />
+        </label>
+      )}
+
+      {bahan && bahan.length > 0 && (
+        <label className="grid gap-1 text-[0.6875rem] font-semibold text-tinta-600">
+          Filter kategori
+          <select value={filterKategori} onChange={(e) => setFilterKategori(e.target.value)} className="h-10 rounded-[0.625rem] border border-bersih-200 bg-white px-2 text-sm font-normal">
+            <option value="semua">Semua kategori</option>
+            {kategori.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}
+          </select>
         </label>
       )}
 
@@ -316,10 +397,10 @@ function BagianBahan() {
         <KotakKosong judul="Bahan tidak ditemukan" isi="Coba kata pencarian lain." />
       )}
 
-      {kelompokKategori.map(({ kategori, bahan: daftar }) => (
-        <section key={kategori} className="overflow-hidden rounded-[0.875rem] border border-bersih-200 bg-bersih-0">
+      {kelompokKategori.map(({ kategori: namaKategoriKelompok, bahan: daftar }) => (
+        <section key={namaKategoriKelompok} className="overflow-hidden rounded-[0.875rem] border border-bersih-200 bg-bersih-0">
           <h3 className="border-b border-bersih-200 bg-bersih-50 px-3 py-2 text-[0.75rem] font-extrabold text-tinta-800">
-            {kategori} <span className="font-medium text-tinta-500">· {daftar.length}</span>
+            {namaKategoriKelompok} <span className="font-medium text-tinta-500">· {daftar.length}</span>
           </h3>
           <ul className="divide-y divide-bersih-200">
             {daftar.map((b) => (
@@ -343,22 +424,37 @@ function BagianBahan() {
                     </span>
                   </div>
                   <p className="mt-0.5 text-[0.6875rem] text-tinta-500">
-                    {fmt(b.stok)} {b.satuan} · {rupiah(b.harga_satuan)}/{b.satuan} · min {fmt(b.stok_minimum)}
+                    {fmt(b.stok)} {b.satuan} · {rupiah(b.harga_satuan)}/{b.satuan} · min {fmt(b.stok_minimum)} · {b.jumlah_resep ?? 0} resep
                   </p>
                   <label className="mt-1 inline-flex items-center gap-1.5 text-[0.625rem] text-tinta-500">
                     Kategori
                     <select
                       aria-label={`Kategori ${b.nama}`}
-                      value={b.kategori || "Lainnya"}
+                      value={b.kategori_id}
                       disabled={kategoriSibuk === b.id}
-                      onChange={(e) => ubahKategori(b, e.target.value)}
+                      onChange={(e) => ubahKategori(b, Number(e.target.value))}
                       className="rounded border border-bersih-200 bg-white px-1.5 py-1 text-[0.6875rem] text-tinta-800 disabled:opacity-60"
                     >
-                      {KATEGORI_BAHAN.map((pilihan) => <option key={pilihan} value={pilihan}>{pilihan}</option>)}
+                      {kategori.map((pilihan) => <option key={pilihan.id} value={pilihan.id}>{pilihan.nama}</option>)}
                     </select>
                   </label>
                 </div>
-                <OpnameKecil bahan={b} onSelesai={muat} onSibuk={setSibuk} sibuk={sibuk} />
+                <div className="flex shrink-0 flex-col gap-1">
+                  <OpnameKecil bahan={b} onSelesai={muat} onSibuk={setSibuk} sibuk={sibuk} />
+                  <button type="button" onClick={() => setBahanSunting(b)} className="rounded border border-bersih-200 px-2 py-1 text-[0.625rem] font-bold text-tinta-700">Edit</button>
+                  <button type="button" onClick={() => {
+                    const dipakai = b.resep_terkait?.length ? `\n\nResep/menu yang terhubung: ${b.resep_terkait.join(", ")}.` : "";
+                    if (!window.confirm(`Hapus bahan “${b.nama}”?${dipakai}\n\nBahan dengan relasi resep atau riwayat stok/pembelian akan ditolak penghapusannya.`)) return;
+                    void (async () => {
+                      try {
+                        const r = await fetch("/api/order/stok", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ aksi: "hapus_bahan", id: b.id }) });
+                        const j = await r.json();
+                        if (!r.ok) setPesan(j.pesan ?? "Bahan tidak dapat dihapus.");
+                        else await muat();
+                      } catch { setPesan("Koneksi terputus. Bahan belum dihapus."); }
+                    })();
+                  }} className="rounded border border-sela-200 px-2 py-1 text-[0.625rem] font-bold text-sela-800">Hapus</button>
+                </div>
               </li>
             ))}
           </ul>
@@ -369,16 +465,17 @@ function BagianBahan() {
 }
 
 function FormBahan({
+  kategoriBahan,
   onSelesai,
   onPesan,
 }: {
+  kategoriBahan: KategoriBahan[];
   onSelesai: () => void;
   onPesan: (p: string) => void;
 }) {
   const [nama, setNama] = useState("");
   const [satuan, setSatuan] = useState("gram");
-  const [kategori, setKategori] = useState<string>("Lainnya");
-  const [harga, setHarga] = useState("");
+  const [kategoriId, setKategoriId] = useState("");
   const [minimum, setMinimum] = useState("");
   const [awal, setAwal] = useState("");
   const [sibuk, setSibuk] = useState(false);
@@ -387,6 +484,10 @@ function FormBahan({
     if (sibuk) return;
     if (!nama.trim()) {
       onPesan("Nama bahan wajib diisi.");
+      return;
+    }
+    if (!Number(kategoriId || kategoriBahan[0]?.id)) {
+      onPesan("Tambahkan dan pilih kategori bahan terlebih dahulu.");
       return;
     }
     setSibuk(true);
@@ -398,8 +499,8 @@ function FormBahan({
           aksi: "bahan",
           nama,
           satuan,
-          kategori,
-          harga_satuan: Number(harga) || 0,
+          kategori_id: Number(kategoriId || kategoriBahan[0]?.id),
+          harga_satuan: 0,
           stok_minimum: Number(minimum) || 0,
           stok_awal: Number(awal) || 0,
           oleh: "admin",
@@ -426,20 +527,18 @@ function FormBahan({
         <label className="grid min-w-0 gap-1 text-[0.6875rem] font-semibold text-tinta-700">
           Kategori
           <select
-            value={kategori}
-            onChange={(e) => setKategori(e.target.value)}
+            value={kategoriId || String(kategoriBahan[0]?.id ?? "")}
+            onChange={(e) => setKategoriId(e.target.value)}
             className="h-10 min-w-0 rounded-[0.625rem] border border-bersih-200 bg-bersih-0 px-2 text-[0.8125rem] font-normal outline-none focus:border-forest-500"
           >
-            {KATEGORI_BAHAN.map((pilihan) => <option key={pilihan} value={pilihan}>{pilihan}</option>)}
+            {kategoriBahan.map((pilihan) => <option key={pilihan.id} value={pilihan.id}>{pilihan.nama}</option>)}
           </select>
         </label>
-        <Isian label="Harga / satuan" nilai={harga} ubah={setHarga} tempat="120" angka />
         <Isian label="Stok minimum" nilai={minimum} ubah={setMinimum} tempat="500" angka />
         <Isian label="Stok awal" nilai={awal} ubah={setAwal} tempat="1000" angka />
       </div>
       <p className="mt-2 text-[0.625rem] leading-snug text-tinta-500">
-        Harga per <strong>satu satuan</strong> (per gram, bukan per kilo). Harga ini hanya titik
-        awal — setelah itu harga berubah sendiri mengikuti rata-rata pembelian.
+        Harga berjalan mengikuti rata-rata pembelian supplier. Catat pembelian untuk menetapkan harga HPP; stok awal tidak mengubah harga.
       </p>
       <button
         type="button"
@@ -449,6 +548,61 @@ function FormBahan({
       >
         {sibuk ? "Menyimpan…" : "Simpan bahan"}
       </button>
+    </div>
+  );
+}
+
+function EditBahan({
+  bahan,
+  kategoriBahan,
+  onTutup,
+  onPesan,
+  onSelesai,
+}: {
+  bahan: Bahan;
+  kategoriBahan: KategoriBahan[];
+  onTutup: () => void;
+  onPesan: (pesan: string) => void;
+  onSelesai: () => void;
+}) {
+  const [nama, setNama] = useState(bahan.nama);
+  const [satuan, setSatuan] = useState(bahan.satuan);
+  const [kategoriId, setKategoriId] = useState(String(bahan.kategori_id));
+  const [minimum, setMinimum] = useState(String(bahan.stok_minimum));
+  const [sibuk, setSibuk] = useState(false);
+  const simpan = async () => {
+    setSibuk(true);
+    try {
+      const r = await fetch("/api/order/stok", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ aksi: "ubah_bahan", id: bahan.id, nama, satuan, kategori_id: Number(kategoriId), stok_minimum: Number(minimum) || 0 }),
+      });
+      const j = await r.json();
+      if (!r.ok) { onPesan(j.pesan ?? "Bahan gagal diperbarui."); return; }
+      onSelesai();
+    } catch { onPesan("Koneksi terputus. Bahan belum diperbarui."); }
+    finally { setSibuk(false); }
+  };
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-tinta-900/50 p-4">
+      <section role="dialog" aria-modal="true" aria-label={`Edit bahan ${bahan.nama}`} className="w-full max-w-md rounded-xl bg-white p-4 shadow-xl">
+        <h3 className="mb-3 font-extrabold">Edit bahan</h3>
+        <div className="grid grid-cols-2 gap-2">
+          <Isian label="Nama bahan" nilai={nama} ubah={setNama} tempat="Nama bahan" lebar />
+          <Isian label="Satuan ukur dasar" nilai={satuan} ubah={setSatuan} tempat="gram / ml / pcs" />
+          <label className="grid gap-1 text-xs font-bold">Kategori
+            <select value={kategoriId} onChange={(e) => setKategoriId(e.target.value)} className="h-10 rounded border border-bersih-200 bg-white px-2">
+              {kategoriBahan.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}
+            </select>
+          </label>
+          <Isian label="Stok minimum" nilai={minimum} ubah={setMinimum} tempat="0" angka />
+        </div>
+        <p className="my-3 text-xs text-tinta-500">Harga saat ini {rupiah(bahan.harga_satuan)}/{bahan.satuan}; harga berubah melalui pencatatan pembelian.</p>
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onTutup} className="h-10 rounded border px-3 text-sm">Batal</button>
+          <button type="button" disabled={sibuk} onClick={() => void simpan()} className="tombol-utama h-10 px-4">{sibuk ? "Menyimpan…" : "Simpan"}</button>
+        </div>
+      </section>
     </div>
   );
 }
