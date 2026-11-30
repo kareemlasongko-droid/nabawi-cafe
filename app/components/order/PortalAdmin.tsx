@@ -469,7 +469,7 @@ export function PortalAdmin({
   }
 
   return (
-    <div className="flex min-h-dvh bg-cream-50">
+    <div className="flex min-h-dvh w-full max-w-full overflow-x-clip bg-cream-50">
       <Sidebar
         judul="Admin"
         aktif={tab}
@@ -555,7 +555,7 @@ export function PortalAdmin({
         isi tetap dibatasi 64rem agar tabel mudah dipindai, dengan lebar
         penuh yang tersisa setelah sidebar.
       */}
-      <div className="mx-auto w-full max-w-[64rem] p-3 sm:p-4 lg:p-6">
+      <div className="mx-auto min-w-0 w-full max-w-[64rem] p-3 sm:p-4 lg:p-6">
       {tab === "penjualan" && (
         <div className="grid gap-4">
           <section aria-labelledby="rangkuman-admin">

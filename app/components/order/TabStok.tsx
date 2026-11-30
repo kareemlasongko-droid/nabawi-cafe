@@ -145,7 +145,7 @@ export function TabStok({
   const [bagian, setBagian] = useState<Bagian>(menuIdAwal ? "resep" : "bahan");
 
   return (
-    <div className="grid gap-4 p-4 sm:p-6">
+    <div className="grid w-full min-w-0 max-w-full gap-4 overflow-x-clip p-4 sm:p-6">
       <div className="flex flex-wrap gap-1.5">
         {(
           [
