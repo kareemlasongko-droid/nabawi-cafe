@@ -148,13 +148,15 @@ const isi = await stok({
   aksi: "pembelian",
   supplier: `Supplier Uji ${unik}`,
   no_nota: `GULA-${unik}`,
-  item: [{ bahan_id: gula, jumlah: 100, harga_satuan: 16 }],
+  item: [{ bahan_id: gula, jumlah: 100, total_harga: 1600 }],
   oleh: "uji",
 });
-cek("pembelian pertama tercatat", isi.status === 200, `status ${isi.status} ${isi.data?.pesan ?? ""}`);
+cek("pembelian dengan total baris tercatat", isi.status === 200, `status ${isi.status} ${isi.data?.pesan ?? ""}`);
+cek("total nota memakai jumlah harga yang diinput", isi.data?.data?.pembelian?.total === 1600, String(isi.data?.data?.pembelian?.total));
 
 const daftar3 = await json("/api/order/stok?lihat=bahan");
 const barisGula2 = (daftar3.data?.bahan ?? []).find((b) => b.id === gula);
+cek("harga per satuan dihitung dari total harga ÷ jumlah", barisGula2?.harga_satuan === 16, String(barisGula2?.harga_satuan));
 cek(
   "setelah pembelian, status keluar dari 'belum_dicatat'",
   barisGula2?.status === "kritis",
