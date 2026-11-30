@@ -642,6 +642,22 @@ const server = createServer((req, res) => {
         res.end(JSON.stringify(pengganti.length));
         return;
       }
+      if (rpcNama === "hapus_resep_menu") {
+        const menu_id = Number(isi.p_menu_id);
+        const menu = tabel.menu.find((x) => x.id === menu_id);
+        if (!menu) {
+          res.statusCode = 400;
+          res.end(JSON.stringify({ message: "Menu tidak ditemukan" }));
+          return;
+        }
+        menu.tersedia = false;
+        menu.draf = true;
+        const sebelum = tabel.resep_menu.length;
+        tabel.resep_menu = tabel.resep_menu.filter((x) => x.menu_id !== menu_id);
+        res.statusCode = 200;
+        res.end(JSON.stringify(sebelum - tabel.resep_menu.length));
+        return;
+      }
       const masuk = Array.isArray(isi) ? isi : [isi];
       const isiBawaan = bawaan[namaTabel];
       const dibuat = [];
