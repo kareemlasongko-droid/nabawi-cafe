@@ -308,39 +308,40 @@ export async function simpanResep(
   baris: { bahan_id: number; jumlah: number; perkiraan?: boolean }[],
 ): Promise<Hasil<{ jumlah: number }>> {
   const bersih = baris.filter((b) => Number(b.jumlah) > 0);
+  const bahanDipakai = new Set<number>();
   for (const b of bersih) {
+    if (!Number.isInteger(b.bahan_id) || b.bahan_id <= 0) {
+      return { ok: false, pesan: "Bahan pada resep tidak sah." };
+    }
     if (!Number.isFinite(b.jumlah) || b.jumlah <= 0) {
       return { ok: false, pesan: "Jumlah bahan harus lebih dari 0." };
     }
+    if (bahanDipakai.has(b.bahan_id)) {
+      return { ok: false, pesan: "Bahan yang sama tidak boleh ditambahkan dua kali dalam satu resep." };
+    }
+    bahanDipakai.add(b.bahan_id);
   }
 
-  const hapus = await db("resep_menu", { method: "DELETE", q: `menu_id=eq.${menuId}` });
-  if (!hapus.ok) return { ok: false, pesan: hapus.pesan };
+  if (bersih.length === 0) {
+    return { ok: false, pesan: "Resep harus berisi minimal satu bahan; menu tanpa resep tidak bisa diterbitkan." };
+  }
 
-  if (bersih.length === 0) return { ok: true, data: { jumlah: 0 } };
-
-  const tulis = await db("resep_menu", {
+  // Satu RPC PostgreSQL mengganti seluruh resep dalam satu transaksi. Bila
+  // insert melanggar FK/constraint, PostgreSQL membatalkan DELETE juga dan
+  // resep sebelumnya tetap utuh.
+  const tulis = await db("rpc/simpan_resep_menu", {
     method: "POST",
-    body: bersih.map((b) => ({
-      menu_id: menuId,
-      bahan_id: b.bahan_id,
-      jumlah: Number(b.jumlah),
-      // Default `perkiraan` mengikuti aturan database (true). Resep yang
-      // diketik manusia lewat layar dianggap sudah diverifikasi.
-      perkiraan: b.perkiraan ?? false,
-    })),
+    body: {
+      p_menu_id: menuId,
+      p_baris: bersih.map((b) => ({
+        bahan_id: b.bahan_id,
+        jumlah: Number(b.jumlah),
+        // Resep yang diketik manusia dianggap sudah diverifikasi.
+        perkiraan: b.perkiraan ?? false,
+      })),
+    },
   });
-  if (!tulis.ok) {
-    /*
-      Kalau POST gagal setelah DELETE berhasil, menu ini kehilangan seluruh
-      resepnya. Itu lebih baik daripada resep setengah jadi (sebagian bahan
-      terpotong, sebagian tidak), tetapi pengguna HARUS tahu.
-    */
-    return {
-      ok: false,
-      pesan: `Resep lama sudah dihapus tetapi resep baru gagal disimpan (${tulis.pesan}). Isi ulang resep menu ini.`,
-    };
-  }
+  if (!tulis.ok) return { ok: false, pesan: tulis.pesan };
   return { ok: true, data: { jumlah: bersih.length } };
 }
 

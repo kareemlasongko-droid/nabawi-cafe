@@ -177,13 +177,63 @@ const r1 = await stok({
   oleh: "uji",
 });
 cek("resep tersimpan", r1.status === 200, `status ${r1.status} ${r1.data?.pesan ?? ""}`);
+const duplikat = await stok({
+  aksi: "resep",
+  menu_id: menuId,
+  baris: [
+    { bahan_id: cabai, jumlah: 5, perkiraan: false },
+    { bahan_id: cabai, jumlah: 2, perkiraan: false },
+  ],
+  oleh: "uji",
+});
+cek("duplikasi bahan dalam resep ditolak", duplikat.status === 400, String(duplikat.status));
+const bahanTidakAda = await stok({
+  aksi: "resep",
+  menu_id: menuId,
+  baris: [{ bahan_id: 999999, jumlah: 1, perkiraan: false }],
+  oleh: "uji",
+});
+cek("resep dengan bahan tidak ada ditolak", bahanTidakAda.status === 400, String(bahanTidakAda.status));
 
 const resep = await json(`/api/order/stok?lihat=resep&menu_id=${menuId}`);
 cek("resep terbaca", resep.status === 200);
+cek("resep lama aman setelah duplikasi ditolak", resep.data?.baris?.length === 2, String(resep.data?.baris?.length));
 // 5 × 100 + 200 × 15 = 500 + 3.000 = 3.500
 cek("HPP satu porsi = jumlah bahan × harga", resep.data?.hpp === 3500, String(resep.data?.hpp));
 cek("resep lengkap (semua bahan punya harga)", resep.data?.lengkap === true);
 cek("resep bukan perkiraan setelah diketik manusia", resep.data?.perkiraan === false);
+
+// Menu baru harus tetap draf sampai resep disimpan dan admin menerbitkannya.
+const menuDrafRes = await json("/api/order/menu", "POST", {
+  nama: `Menu Draf-${unik}`,
+  deskripsi: "",
+  harga: 22000,
+  kategori_id: null,
+  pilihan: [],
+  rekomendasi: false,
+  foto_url: null,
+  tersedia: false,
+  draf: true,
+  urutan: 99,
+});
+const menuDrafData = Array.isArray(menuDrafRes.data?.data) ? menuDrafRes.data.data[0] : menuDrafRes.data?.data;
+const menuDrafId = menuDrafData?.id;
+cek("menu baru tersimpan sebagai draf", menuDrafRes.status === 200 && menuDrafData?.draf === true);
+const terbitTerlaluAwal = await json("/api/order/menu", "PATCH", { id: menuDrafId, tersedia: true, draf: false });
+cek("menu tanpa resep tidak bisa diterbitkan", terbitTerlaluAwal.status === 400, String(terbitTerlaluAwal.status));
+const resepDraf = await stok({
+  aksi: "resep",
+  menu_id: menuDrafId,
+  baris: [{ bahan_id: beras, jumlah: 150, perkiraan: false }],
+  oleh: "uji",
+});
+cek("resep draf tersimpan", resepDraf.status === 200);
+const katalogDraf = await json("/api/order/menu/tersedia");
+cek("menu draf tetap tersembunyi dari pelanggan", !katalogDraf.data?.menu?.some((m) => m.id === menuDrafId));
+const terbit = await json("/api/order/menu", "PATCH", { id: menuDrafId, tersedia: true, draf: false });
+cek("menu dengan resep bisa diterbitkan", terbit.status === 200, String(terbit.status));
+const katalogTerbit = await json("/api/order/menu/tersedia");
+cek("menu terbit masuk katalog pelanggan", katalogTerbit.data?.menu?.some((m) => m.id === menuDrafId));
 
 // Ganti resep harus MENGGANTI, bukan menambah.
 const r2 = await stok({

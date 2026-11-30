@@ -41,6 +41,7 @@ export function rapikanMenu(b: unknown, untukBaru: boolean): HasilRapikan {
     hasil.foto_url = x.foto_url ? String(x.foto_url).slice(0, 400) : null;
   }
   if (typeof x.tersedia === "boolean") hasil.tersedia = x.tersedia;
+  if (typeof x.draf === "boolean") hasil.draf = x.draf;
 
   /*
     Rekomendasi. Hanya boolean yang diterima.
@@ -110,6 +111,16 @@ export async function simpanMenu(
   const rapi = rapikanMenu(patch, false);
   if (!rapi.ok) return rapi;
   if (Object.keys(rapi.data).length === 0) return { ok: false, pesan: "Tidak ada perubahan." };
+
+  if (rapi.data.draf === false || rapi.data.tersedia === true) {
+    const resep = await db<{ id: number }[]>("resep_menu", {
+      q: `select=id&menu_id=eq.${id}&limit=1`,
+    });
+    if (!resep.ok) return { ok: false, pesan: `Resep menu gagal diperiksa (${resep.pesan}).` };
+    if (resep.data.length === 0) {
+      return { ok: false, pesan: "Simpan resep bahan terlebih dahulu sebelum menerbitkan atau mengaktifkan menu." };
+    }
+  }
 
   const res = await db("menu", {
     method: "PATCH",

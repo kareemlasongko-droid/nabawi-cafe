@@ -377,7 +377,9 @@ export function PortalAdmin({
       const res = await fetch("/api/order/menu", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...data, tersedia: true, urutan: 99 }),
+        // Menu baru disimpan sebagai draf; pelanggan baru bisa melihatnya
+        // setelah resep disimpan dan admin menekan Terbitkan.
+        body: JSON.stringify({ ...data, tersedia: false, draf: true, urutan: 99 }),
       });
       const j = await res.json();
       if (!res.ok) {
@@ -388,21 +390,46 @@ export function PortalAdmin({
       if (dibuat) setMenu((d) => [...d, dibuat as Menu]);
       setBaru(false);
       if (typeof dibuat?.id === "number") {
-        // Alur berlanjut ke editor resep: produk baru belum masuk katalog jual
-        // sampai takaran bahan per porsinya disimpan.
         setMenuResepAwalId(dibuat.id);
         setTab("stok");
         window.scrollTo({ top: 0 });
       }
-      // Menu baru yang tidak cocok saringan akan "hilang" dari tabel tepat
-      // setelah disimpan — admin mengira penyimpanan gagal. Saringan
-      // dibersihkan supaya baris barunya pasti terlihat.
       bersihkanSaringan();
-      setTersimpan("Menu baru ditambahkan");
+      setTersimpan("Menu disimpan sebagai draf");
       setTimeout(() => setTersimpan(""), 2500);
       return true;
     } catch {
       setGalat("Koneksi terputus. Menu belum tersimpan.");
+      return false;
+    } finally {
+      setSibuk(false);
+    }
+  }
+
+  async function terbitkanMenu(id: number) {
+    if (!bisaUbah || sibuk) return false;
+    setSibuk(true);
+    setGalat("");
+    try {
+      const res = await fetch("/api/order/menu", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, tersedia: true, draf: false }),
+      });
+      const j = await res.json();
+      if (!res.ok) {
+        setGalat(j.pesan ?? "Menu gagal diterbitkan.");
+        return false;
+      }
+      setMenu((daftar) => daftar.map((m) => m.id === id ? { ...m, tersedia: true, draf: false } : m));
+      setMenuResepAwalId(null);
+      setTab("menu");
+      window.scrollTo({ top: 0 });
+      setTersimpan("Menu diterbitkan dan siap dijual");
+      setTimeout(() => setTersimpan(""), 2500);
+      return true;
+    } catch {
+      setGalat("Koneksi terputus. Menu belum diterbitkan.");
       return false;
     } finally {
       setSibuk(false);
@@ -745,9 +772,11 @@ export function PortalAdmin({
                           <IkonBintang className="size-3" /> Rekomendasi
                         </span>
                       )}
-                      {!m.tersedia && (
-                        <span className="absolute inset-0 grid place-items-center bg-forest-950/55 text-[0.75rem] font-extrabold uppercase tracking-[0.16em] text-cream-50">
-                          Habis
+                      {(m.draf || !m.tersedia || hppMenu.get(m.id)?.jumlah_bahan === 0) && (
+                        <span className="absolute inset-0 grid place-items-center bg-forest-950/55 px-3 text-center text-[0.75rem] font-extrabold uppercase tracking-[0.12em] text-cream-50">
+                          {m.draf || hppMenu.get(m.id)?.jumlah_bahan === 0
+                            ? hppMenu.get(m.id)?.jumlah_bahan === 0 ? "Draf · perlu resep" : "Draf · siap diterbitkan"
+                            : "Habis"}
                         </span>
                       )}
                     </div>
@@ -809,18 +838,44 @@ export function PortalAdmin({
                         </span>
                       </div>
                       <div className="mt-auto grid grid-cols-2 gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => void ubahMenu(m, { tersedia: !m.tersedia })}
-                          disabled={!bisaUbah || sibuk}
-                          aria-pressed={m.tersedia}
-                          className={[
-                            "inline-flex h-10 items-center justify-center gap-1 rounded-[0.5rem] px-2 text-[0.75rem] font-bold transition disabled:opacity-50",
-                            m.tersedia ? "bg-daun-100 text-forest-700" : "bg-sela-50 text-sela-800",
-                          ].join(" ")}
-                        >
-                          {m.tersedia ? <><IkonCentang className="size-3" /> Tersedia</> : <><IkonSilang className="size-3" /> Habis</>}
-                        </button>
+                        {(m.draf || hppMenu.get(m.id)?.jumlah_bahan === 0) ? (
+                          m.draf && (hppMenu.get(m.id)?.jumlah_bahan ?? 0) > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => void terbitkanMenu(m.id)}
+                              disabled={!bisaUbah || sibuk}
+                              className="inline-flex h-10 items-center justify-center gap-1 rounded-[0.5rem] bg-forest-900 px-2 text-[0.75rem] font-bold text-cream-50 disabled:opacity-50"
+                            >
+                              Terbitkan
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMenuResepAwalId(m.id);
+                                setTab("stok");
+                                window.scrollTo({ top: 0 });
+                              }}
+                              disabled={!bisaUbah || sibuk}
+                              className="inline-flex h-10 items-center justify-center gap-1 rounded-[0.5rem] bg-amber-100 px-2 text-[0.75rem] font-bold text-amber-900 disabled:opacity-50"
+                            >
+                              Lanjutkan resep
+                            </button>
+                          )
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => void ubahMenu(m, { tersedia: !m.tersedia })}
+                            disabled={!bisaUbah || sibuk}
+                            aria-pressed={m.tersedia}
+                            className={[
+                              "inline-flex h-10 items-center justify-center gap-1 rounded-[0.5rem] px-2 text-[0.75rem] font-bold transition disabled:opacity-50",
+                              m.tersedia ? "bg-daun-100 text-forest-700" : "bg-sela-50 text-sela-800",
+                            ].join(" ")}
+                          >
+                            {m.tersedia ? <><IkonCentang className="size-3" /> Tersedia</> : <><IkonSilang className="size-3" /> Habis</>}
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setSunting(m)}
@@ -1001,7 +1056,7 @@ export function PortalAdmin({
 
       {tab === "meja" && <TabMeja meja={meja} />}
 
-      {tab === "stok" && <TabStok menuIdAwal={menuResepAwalId} />}
+      {tab === "stok" && <TabStok menuIdAwal={menuResepAwalId} onTerbitkan={terbitkanMenu} />}
 
       {tab === "jam" && (
         <div className="max-w-xl p-4 sm:p-6">
@@ -1257,6 +1312,11 @@ function DialogMenu({
         <h3 className="text-[1.0625rem] font-extrabold text-tinta-900">
           {menu ? "Ubah menu" : "Menu baru"}
         </h3>
+        {!menu && (
+          <p className="mt-1 text-[0.75rem] leading-snug text-tinta-500">
+            Langkah 1/2 · Isi detail menu. Setelah disimpan sebagai draf, Anda akan melanjutkan ke resep.
+          </p>
+        )}
 
         <label className="mt-3 block text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
           Nama
@@ -1460,7 +1520,7 @@ function DialogMenu({
             }
             className="tombol-utama h-11 flex-1 text-[0.9375rem]"
           >
-            {sibuk ? "Menyimpan…" : "Simpan"}
+            {sibuk ? "Menyimpan…" : menu ? "Simpan perubahan" : "Simpan & lanjut ke resep"}
           </button>
         </div>
       </div>

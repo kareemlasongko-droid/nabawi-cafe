@@ -111,7 +111,13 @@ const LABEL_JENIS: Record<string, string> = {
   buang: "Dibuang",
 };
 
-export function TabStok({ menuIdAwal = null }: { menuIdAwal?: number | null }) {
+export function TabStok({
+  menuIdAwal = null,
+  onTerbitkan,
+}: {
+  menuIdAwal?: number | null;
+  onTerbitkan?: (id: number) => Promise<boolean>;
+}) {
   const [bagian, setBagian] = useState<Bagian>(menuIdAwal ? "resep" : "bahan");
 
   return (
@@ -143,7 +149,7 @@ export function TabStok({ menuIdAwal = null }: { menuIdAwal?: number | null }) {
       </div>
 
       {bagian === "bahan" && <BagianBahan />}
-      {bagian === "resep" && <BagianResep menuIdAwal={menuIdAwal} />}
+      {bagian === "resep" && <BagianResep menuIdAwal={menuIdAwal} onTerbitkan={onTerbitkan} />}
       {bagian === "catat" && <BagianCatat />}
       {bagian === "hpp" && <BagianHpp />}
     </div>
@@ -636,7 +642,13 @@ function OpnameKecil({
 // Resep
 // ─────────────────────────────────────────────────────────────────────
 
-function BagianResep({ menuIdAwal = null }: { menuIdAwal?: number | null }) {
+function BagianResep({
+  menuIdAwal = null,
+  onTerbitkan,
+}: {
+  menuIdAwal?: number | null;
+  onTerbitkan?: (id: number) => Promise<boolean>;
+}) {
   const [menu, setMenu] = useState<{ id: number; nama: string; harga: number; hpp: number }[] | null>(
     null,
   );
@@ -727,7 +739,15 @@ function BagianResep({ menuIdAwal = null }: { menuIdAwal?: number | null }) {
             ))}
           </ul>
 
-          {terpilih && <EditorResep menu={terpilih} bahan={bahan} onSelesai={muat} />}
+          {terpilih && (
+            <EditorResep
+              menu={terpilih}
+              bahan={bahan}
+              onSelesai={muat}
+              draf={menuIdAwal === terpilih.id && !!onTerbitkan}
+              onTerbitkan={onTerbitkan}
+            />
+          )}
         </>
       )}
     </div>
@@ -738,15 +758,21 @@ function EditorResep({
   menu,
   bahan,
   onSelesai,
+  draf = false,
+  onTerbitkan,
 }: {
   menu: { id: number; nama: string; harga: number; hpp: number };
   bahan: Bahan[];
   onSelesai: () => void;
+  draf?: boolean;
+  onTerbitkan?: (id: number) => Promise<boolean>;
 }) {
   const [resep, setResep] = useState<Resep | null>(null);
   const [baris, setBaris] = useState<{ bahan_id: number; jumlah: string }[]>([]);
   const [pesan, setPesan] = useState("");
   const [sibuk, setSibuk] = useState(false);
+  const [kotor, setKotor] = useState(false);
+  const [terbitkanSibuk, setTerbitkanSibuk] = useState(false);
 
   const muat = useCallback(async () => {
     setPesan("");
@@ -759,6 +785,7 @@ function EditorResep({
       }
       setResep(j);
       setBaris(j.baris.map((b: { bahan_id: number; jumlah: number }) => ({ bahan_id: b.bahan_id, jumlah: String(b.jumlah) })));
+      setKotor(false);
     } catch {
       setPesan("Koneksi terputus.");
     }
@@ -788,6 +815,24 @@ function EditorResep({
 
   const simpan = async () => {
     if (sibuk) return;
+    const barisTerisi = baris.filter((b) => b.jumlah.trim() !== "");
+    if (barisTerisi.length === 0) {
+      setPesan("Resep harus berisi minimal satu bahan dengan takaran.");
+      return;
+    }
+    const bahanTerpilih = new Set<number>();
+    for (const b of barisTerisi) {
+      const jumlah = Number(b.jumlah);
+      if (!Number.isFinite(jumlah) || jumlah <= 0) {
+        setPesan("Takaran setiap bahan harus lebih dari 0.");
+        return;
+      }
+      if (bahanTerpilih.has(b.bahan_id)) {
+        setPesan("Bahan yang sama tidak boleh ditambahkan dua kali dalam satu resep.");
+        return;
+      }
+      bahanTerpilih.add(b.bahan_id);
+    }
     setSibuk(true);
     setPesan("");
     try {
@@ -800,9 +845,7 @@ function EditorResep({
           // `perkiraan: false` — resep yang diketik manusia di layar ini
           // dianggap sudah diverifikasi. Hanya resep yang diisi sistem
           // (seed) yang ditandai perkiraan.
-          baris: baris
-            .filter((b) => Number(b.jumlah) > 0)
-            .map((b) => ({ bahan_id: b.bahan_id, jumlah: Number(b.jumlah), perkiraan: false })),
+          baris: barisTerisi.map((b) => ({ bahan_id: b.bahan_id, jumlah: Number(b.jumlah), perkiraan: false })),
           oleh: "admin",
         }),
       });
@@ -812,7 +855,8 @@ function EditorResep({
         return;
       }
       setPesan(`Tersimpan (${j.data.jumlah} bahan).`);
-      muat();
+      setKotor(false);
+      await muat();
       onSelesai();
     } catch {
       setPesan("Koneksi terputus. Resep belum tersimpan.");
@@ -834,6 +878,12 @@ function EditorResep({
         </span>
       </div>
 
+      {draf && (
+        <p className="mt-1 rounded bg-amber-50 px-2 py-1 text-[0.6875rem] leading-snug text-amber-900">
+          Langkah 2 · Lengkapi resep. Menu ini masih draf dan belum tampil untuk pelanggan sampai Anda menerbitkannya.
+        </p>
+      )}
+
       {resep?.perkiraan && (
         <p className="mt-1 rounded bg-sela-50 px-2 py-1 text-[0.625rem] leading-snug text-sela-800">
           Resep ini <strong>perkiraan</strong> — diisi sistem, belum dicocokkan dengan takaran
@@ -849,22 +899,28 @@ function EditorResep({
             <div key={i} className="flex items-center gap-1.5">
               <select
                 value={b.bahan_id}
-                onChange={(e) =>
-                  setBaris((l) => l.map((x, k) => (k === i ? { ...x, bahan_id: Number(e.target.value) } : x)))
-                }
+                onChange={(e) => {
+                  setBaris((l) => l.map((x, k) => (k === i ? { ...x, bahan_id: Number(e.target.value) } : x)));
+                  setKotor(true);
+                }}
                 className="h-11 w-full min-w-0 rounded-[0.5rem] border border-bersih-200 px-1.5 text-[0.875rem] sm:h-8 sm:w-auto sm:flex-1 sm:text-[0.75rem]"
               >
                 {bahan.map((x) => (
-                  <option key={x.id} value={x.id}>
+                  <option
+                    key={x.id}
+                    value={x.id}
+                    disabled={baris.some((lain, indeks) => indeks !== i && lain.bahan_id === x.id)}
+                  >
                     {x.nama} ({x.satuan})
                   </option>
                 ))}
               </select>
               <input
                 value={b.jumlah}
-                onChange={(e) =>
-                  setBaris((l) => l.map((x, k) => (k === i ? { ...x, jumlah: e.target.value } : x)))
-                }
+                onChange={(e) => {
+                  setBaris((l) => l.map((x, k) => (k === i ? { ...x, jumlah: e.target.value } : x)));
+                  setKotor(true);
+                }}
                 inputMode="decimal"
                 className="h-11 w-24 flex-1 rounded-[0.5rem] border border-bersih-200 px-2 text-right text-[0.875rem] tabular-nums outline-none sm:h-8 sm:w-16 sm:flex-none sm:px-1.5 sm:text-[0.75rem]"
               />
@@ -873,7 +929,10 @@ function EditorResep({
               </span>
               <button
                 type="button"
-                onClick={() => setBaris((l) => l.filter((_, k) => k !== i))}
+                onClick={() => {
+                  setBaris((l) => l.filter((_, k) => k !== i));
+                  setKotor(true);
+                }}
                 aria-label={`Hapus ${bh?.nama ?? "bahan"}`}
                 className="h-11 w-9 shrink-0 text-[1.0625rem] text-tinta-500 sm:h-8 sm:w-6 sm:text-[0.875rem]"
               >
@@ -886,7 +945,16 @@ function EditorResep({
 
       <button
         type="button"
-        onClick={() => setBaris((l) => [...l, { bahan_id: bahan[0]?.id ?? 0, jumlah: "" }])}
+        onClick={() => {
+          const berikutnya = bahan.find((x) => !baris.some((b) => b.bahan_id === x.id));
+          if (!berikutnya) {
+            setPesan("Semua bahan sudah dipakai dalam resep ini.");
+            return;
+          }
+          setBaris((l) => [...l, { bahan_id: berikutnya.id, jumlah: "" }]);
+          setKotor(true);
+          setPesan("");
+        }}
         className="mt-1.5 h-11 w-full sm:h-8 rounded-[0.5rem] border border-dashed border-bersih-200 text-[0.8125rem] font-bold text-tinta-700"
       >
         + Bahan
@@ -924,6 +992,29 @@ function EditorResep({
       >
         {sibuk ? "Menyimpan…" : "Simpan resep"}
       </button>
+
+      {draf && (
+        <button
+          type="button"
+          onClick={async () => {
+            if (!onTerbitkan || terbitkanSibuk) return;
+            setTerbitkanSibuk(true);
+            const berhasil = await onTerbitkan(menu.id);
+            if (!berhasil) setPesan("Resep tersimpan, tetapi menu belum berhasil diterbitkan.");
+            setTerbitkanSibuk(false);
+          }}
+          disabled={
+            terbitkanSibuk || sibuk || kotor || !resep?.baris.length || !onTerbitkan
+          }
+          className="mt-2 h-11 w-full rounded-[0.625rem] bg-forest-900 px-3 text-[0.8125rem] font-extrabold text-cream-50 disabled:opacity-40"
+        >
+          {terbitkanSibuk
+            ? "Menerbitkan…"
+            : kotor
+              ? "Simpan perubahan resep dulu"
+              : "Terbitkan menu"}
+        </button>
+      )}
     </div>
   );
 }

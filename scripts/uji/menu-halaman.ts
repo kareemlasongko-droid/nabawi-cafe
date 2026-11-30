@@ -159,12 +159,18 @@ cek("id ganda tidak menggandakan aturan", (aturanSaring([{ id: 1 }, { id: 1 }]).
 cek("tanpa kategori", aturanSaring([]) === "");
 
 // ── 11. Produk tanpa resep tidak masuk katalog untuk dijual ───────────
-const menuDijual = hanyaMenuDenganResep(MENU, [
+const menuDenganResep = [
   { menu_id: 1 },
+  { menu_id: 3 },
   { menu_id: 4 },
   { menu_id: 7 },
-]);
-cek("hanya menu yang punya resep tampil dijual", menuDijual.map((m) => m.id).join(",") === "1,4,7");
+];
+const menuDijual = hanyaMenuDenganResep(
+  MENU.map((m) => m.id === 3 ? { ...m, draf: true } : m),
+  menuDenganResep,
+);
+cek("hanya menu yang punya resep dan bukan draf tampil dijual", menuDijual.map((m) => m.id).join(",") === "1,4,7");
+cek("menu draf tetap tersembunyi meskipun punya resep", !menuDijual.some((m) => m.id === 3));
 cek("menu tanpa resep tetap tersedia untuk pengaturan/admin", MENU.some((m) => m.id === 2));
 cek("resep kosong tidak meloloskan menu", hanyaMenuDenganResep(MENU, []).length === 0);
 
