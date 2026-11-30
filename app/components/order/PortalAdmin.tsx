@@ -398,6 +398,7 @@ export function PortalAdmin({
     deskripsi: string;
     harga: number;
     kategori_id: number | null;
+    biaya_kemasan: number;
     pilihan: PilihanMenu[];
     rekomendasi: boolean;
     foto_url: string | null;
@@ -1242,6 +1243,7 @@ export function PortalAdmin({
               deskripsi: patch.deskripsi ?? "",
               harga: patch.harga ?? 0,
               kategori_id: patch.kategori_id ?? null,
+              biaya_kemasan: patch.biaya_kemasan ?? 0,
               pilihan: patch.pilihan ?? [],
               rekomendasi: patch.rekomendasi === true,
               foto_url: patch.foto_url ?? null,
@@ -1315,6 +1317,7 @@ function DialogMenu({
   const [deskripsi, setDeskripsi] = useState(menu?.deskripsi ?? "");
   const [fotoUrl, setFotoUrl] = useState(menu?.foto_url ?? "");
   const [harga, setHarga] = useState(String(menu?.harga ?? ""));
+  const [biayaKemasan, setBiayaKemasan] = useState(String(menu?.biaya_kemasan ?? 0));
   const [kategoriId, setKategoriId] = useState<string>(
     menu?.kategori_id ? String(menu.kategori_id) : String(kategori[0]?.id ?? "")
   );
@@ -1334,6 +1337,7 @@ function DialogMenu({
   const [rekomendasi, setRekomendasi] = useState(menu?.rekomendasi === true);
 
   const angka = Number(harga.replace(/\D/g, "")) || 0;
+  const angkaKemasan = Number(biayaKemasan.replace(/\D/g, "")) || 0;
   // Baris pilihan yang namanya kosong diabaikan, bukan membuat seluruh
   // penyimpanan gagal: admin sering menekan "+ Tambah pilihan" lalu berubah
   // pikiran dan langsung menyimpan.
@@ -1422,6 +1426,18 @@ function DialogMenu({
             </select>
           </div>
         </div>
+
+        <label className="mt-2.5 block text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
+          Biaya kemasan per porsi
+        </label>
+        <input
+          value={biayaKemasan}
+          onChange={(e) => setBiayaKemasan(e.target.value.replace(/\D/g, ""))}
+          inputMode="numeric"
+          placeholder="0"
+          className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-100 px-3 text-[0.9375rem] font-bold tabular-nums text-tinta-900 outline-none focus:border-forest-700"
+        />
+        <p className="mt-0.5 text-[0.6875rem] text-tinta-500">{rupiah(angkaKemasan)} · isi 0 jika tidak ada.</p>
 
         {/* ── Pilihan / add-on ─────────────────────────────────────────
             Satu pilihan per item (keputusan pemilik). Kalau daftar kosong,
@@ -1551,6 +1567,7 @@ function DialogMenu({
                 foto_url: fotoUrl.trim() || null,
                 harga: angka,
                 kategori_id: kategoriId ? Number(kategoriId) : null,
+                biaya_kemasan: angkaKemasan,
                 // Selalu dikirim, termasuk array kosong: itulah caranya
                 // menghapus semua pilihan dari sebuah menu.
                 pilihan: pilihanBersih,

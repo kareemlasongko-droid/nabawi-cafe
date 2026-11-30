@@ -214,6 +214,7 @@ const menuDrafRes = await json("/api/order/menu", "POST", {
   foto_url: null,
   tersedia: false,
   draf: true,
+  biaya_kemasan: 1000,
   urutan: 99,
 });
 const menuDrafData = Array.isArray(menuDrafRes.data?.data) ? menuDrafRes.data.data[0] : menuDrafRes.data?.data;
@@ -224,10 +225,21 @@ cek("menu tanpa resep tidak bisa diterbitkan", terbitTerlaluAwal.status === 400,
 const resepDraf = await stok({
   aksi: "resep",
   menu_id: menuDrafId,
-  baris: [{ bahan_id: beras, jumlah: 150, perkiraan: false }],
+  q_factor_persen: 5,
+  baris: [{ bahan_id: gula, jumlah: 100, perkiraan: false }],
   oleh: "uji",
 });
 cek("resep draf tersimpan", resepDraf.status === 200);
+const hppAwalDraf = await json(`/api/order/stok?lihat=resep&menu_id=${menuDrafId}`);
+cek("HPP awal memakai yield 100%, Q-Factor 5%, dan kemasan", hppAwalDraf.data?.hpp === 2680, String(hppAwalDraf.data?.hpp));
+const yieldDiubah = await stok({ aksi: "ubah_bahan", id: gula, yield_persen: 80, oleh: "uji" });
+cek("yield bahan dapat diperbarui", yieldDiubah.status === 200);
+const hppSetelahYield = await json(`/api/order/stok?lihat=resep&menu_id=${menuDrafId}`);
+cek("perubahan yield langsung memperbarui HPP resep", hppSetelahYield.data?.hpp === 3100, String(hppSetelahYield.data?.hpp));
+cek("rincian HPP menyimpan bahan, Q-Factor, dan kemasan", hppSetelahYield.data?.hpp_bahan === 2000 && hppSetelahYield.data?.hpp_q_factor === 100 && hppSetelahYield.data?.biaya_kemasan === 1000);
+const hppSemua = await json("/api/order/stok?lihat=hpp");
+const hppMenuDraf = hppSemua.data?.menu?.find((m) => m.menu_id === menuDrafId);
+cek("HPP dan Food Cost menu ikut berubah otomatis", hppMenuDraf?.hpp === 3100 && hppMenuDraf?.foodCostPersen === 14.1);
 const katalogDraf = await json("/api/order/menu/tersedia");
 cek("menu draf tetap tersembunyi dari pelanggan", !katalogDraf.data?.menu?.some((m) => m.id === menuDrafId));
 const terbit = await json("/api/order/menu", "PATCH", { id: menuDrafId, tersedia: true, draf: false });
@@ -246,7 +258,8 @@ cek("hapus resep otomatis menarik menu dari katalog", !katalogSetelahHapus.data?
 const resepDrafKembali = await stok({
   aksi: "resep",
   menu_id: menuDrafId,
-  baris: [{ bahan_id: beras, jumlah: 150, perkiraan: false }],
+  q_factor_persen: 5,
+  baris: [{ bahan_id: gula, jumlah: 100, perkiraan: false }],
   oleh: "uji",
 });
 const terbitKembali = await json("/api/order/menu", "PATCH", { id: menuDrafId, tersedia: true, draf: false });
@@ -256,13 +269,21 @@ const idPesananDraf = pesananDraf.data?.pesanan?.id;
 cek("order menu uji dibuat dan belum dibayar", pesananDraf.status === 200 && !!idPesananDraf);
 const hapusSaatMenunggu = await json(`/api/order/menu?id=${menuDrafId}`, "DELETE");
 cek("hapus menu dilindungi saat ada order menunggu pembayaran", hapusSaatMenunggu.status === 400);
-const tolakPesananDraf = await json("/api/order/status", "PATCH", {
-  id: idPesananDraf,
-  ke: "ditolak",
-  alasan: "Uji proteksi hapus menu",
-  oleh: "uji",
-});
-cek("order uji ditolak sebelum hapus menu", tolakPesananDraf.status === 200);
+const hppSebelumOrderYield = await json("/api/order/stok?lihat=harian&hari=1");
+const totalHppSebelum = hppSebelumOrderYield.data?.harian?.[0]?.hpp ?? 0;
+const bayarPesananDraf = await bayarTunai(idPesananDraf);
+cek("order uji lunas sebelum hapus menu", bayarPesananDraf.status === 200);
+const gerakYield = await json(`/api/order/stok?lihat=gerakan&batas=40`);
+const pakaiGula = (gerakYield.data?.gerakan ?? []).find((g) => g.jenis === "pakai" && g.bahan === `Gula-${unik}`);
+cek("stok mentah dipotong sesuai yield (100 siap pakai → 125 mentah)", Number(pakaiGula?.jumlah) === -125, String(pakaiGula?.jumlah));
+cek("nilai stok mentah konsisten dengan HPP bahan efektif", pakaiGula?.nilai === 2000, String(pakaiGula?.nilai));
+const hppSetelahOrderYield = await json("/api/order/stok?lihat=harian&hari=1");
+const totalHppSetelah = hppSetelahOrderYield.data?.harian?.[0]?.hpp ?? 0;
+cek("HPP pesanan menyimpan Q-Factor dan kemasan", totalHppSetelah - totalHppSebelum === 3100, `${totalHppSetelah} - ${totalHppSebelum}`);
+const yieldBerubahSesudahLunas = await stok({ aksi: "ubah_bahan", id: gula, yield_persen: 60, oleh: "uji" });
+cek("yield dapat diubah setelah snapshot pesanan", yieldBerubahSesudahLunas.status === 200);
+const hppRiwayatTetap = await json("/api/order/stok?lihat=harian&hari=1");
+cek("perubahan yield tidak mengubah HPP pesanan historis", hppRiwayatTetap.data?.harian?.[0]?.hpp === totalHppSetelah, String(hppRiwayatTetap.data?.harian?.[0]?.hpp));
 const hapusMenuRes = await json(`/api/order/menu?id=${menuDrafId}`, "DELETE");
 cek("menu berhasil dihapus permanen", hapusMenuRes.status === 200, String(hapusMenuRes.status));
 const katalogSetelahHapusMenu = await json("/api/order/menu/tersedia");

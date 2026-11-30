@@ -271,12 +271,12 @@ const bawaan = {
     ...b,
   }),
   item_pesanan: (b) => ({ catatan: null, pilihan: [], ...b }),
-  menu: (b) => ({ deskripsi: "", foto_url: null, tersedia: true, rekomendasi: false, pilihan: null, ...b }),
+  menu: (b) => ({ deskripsi: "", foto_url: null, tersedia: true, rekomendasi: false, pilihan: null, draf: false, q_factor_persen: 0, biaya_kemasan: 0, ...b }),
   meja: (b) => ({ aktif: true, status: "kosong", kapasitas: 4, ...b }),
   pembayaran: (b) => ({ kembalian: 0, diterima: 0, metode: "tunai", ...b }),
   hpp_pesanan: (b) => ({ dibuat_at: sekarang(), lengkap: true, ...b }),
   pembelian: (b) => ({ no_nota: "", total: 0, dibayar: true, catatan: "", oleh: "sistem", dibeli_at: sekarang(), ...b }),
-  bahan: (b) => ({ aktif: true, catatan: "", stok_minimum: 0, ...b }),
+  bahan: (b) => ({ aktif: true, catatan: "", stok_minimum: 0, yield_persen: 100, ...b }),
   /*
     Kolomnya `dibuat_at` (lihat migrasi stok_hpp), BUKAN `created_at`.
     Selama di sini tertulis `created_at`, `order=dibuat_at.desc` tidak
@@ -633,10 +633,23 @@ const server = createServer((req, res) => {
           res.end(JSON.stringify({ message: "parameter resep tidak sah" }));
           return;
         }
+        const menu = tabel.menu.find((x) => x.id === menu_id);
+        if (!menu) {
+          res.statusCode = 400;
+          res.end(JSON.stringify({ message: "Menu tidak ditemukan" }));
+          return;
+        }
+        const q_factor_persen = Number(isi.p_q_factor_persen ?? 0);
+        if (!Number.isFinite(q_factor_persen) || q_factor_persen < 0 || q_factor_persen > 100) {
+          res.statusCode = 400;
+          res.end(JSON.stringify({ message: "Q-Factor tidak sah" }));
+          return;
+        }
         const pengganti = baris.map((x) => ({
           id: urutId++, menu_id, bahan_id: Number(x.bahan_id),
           jumlah: Number(x.jumlah), perkiraan: x.perkiraan ?? false,
         }));
+        menu.q_factor_persen = q_factor_persen;
         tabel.resep_menu = tabel.resep_menu.filter((x) => x.menu_id !== menu_id).concat(pengganti);
         res.statusCode = 200;
         res.end(JSON.stringify(pengganti.length));

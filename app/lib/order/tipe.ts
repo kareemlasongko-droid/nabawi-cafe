@@ -74,6 +74,10 @@ export type Menu = {
   tersedia: boolean;
   /** Menu baru tetap draf sampai resep dilengkapi dan diterbitkan. */
   draf?: boolean;
+  /** Persentase cadangan biaya pada resep menu. */
+  q_factor_persen?: number;
+  /** Biaya kemasan per porsi, rupiah. */
+  biaya_kemasan?: number;
   urutan: number;
   /**
    * Opsi yang bisa dipilih. Kosong berarti menu ini tidak punya pilihan.

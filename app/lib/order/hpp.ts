@@ -15,10 +15,33 @@
 /** Pembulatan rupiah. Satu tempat, supaya tidak ada dua pembulatan berbeda. */
 export const rp = (n: number): number => Math.round(n);
 
-/** Tambahan biaya 10% di atas HPP bahan; ini estimasi biaya, bukan margin laba. */
+/** Tambahan biaya 10% di atas HPP menu; ini estimasi biaya, bukan margin laba. */
 export const TAMBAHAN_HPP_PERSEN = 10;
 export const hppDenganTambahan = (hpp: number): number =>
   rp(hpp * (100 + TAMBAHAN_HPP_PERSEN) / 100);
+
+/** Biaya per satuan bahan yang dapat dipakai setelah susut/persiapan. */
+export function hargaEfektif(hargaBeli: number, yieldPersen = 100): number {
+  const yieldSah = Number.isFinite(yieldPersen) && yieldPersen >= 1 && yieldPersen <= 100
+    ? yieldPersen
+    : 100;
+  return Math.max(0, hargaBeli) * 100 / yieldSah;
+}
+
+/** Rincian HPP per porsi: bahan efektif, allowance Q-Factor, dan kemasan. */
+export function rincianHppMenu(
+  hppBahan: number,
+  qFactorPersen = 0,
+  biayaKemasan = 0,
+): { hppBahan: number; qFactorPersen: number; hppQFactor: number; biayaKemasan: number; total: number } {
+  const bahan = rp(Math.max(0, hppBahan));
+  const q = Number.isFinite(qFactorPersen) && qFactorPersen >= 0 && qFactorPersen <= 100
+    ? qFactorPersen
+    : 0;
+  const kemasan = rp(Math.max(0, biayaKemasan));
+  const hppQFactor = rp(bahan * q / 100);
+  return { hppBahan: bahan, qFactorPersen: q, hppQFactor, biayaKemasan: kemasan, total: bahan + hppQFactor + kemasan };
+}
 
 /**
  * Harga rata-rata bergerak setelah pembelian baru.
@@ -62,7 +85,9 @@ export function hargaRataRataBaru(
     mana pun. Membuangnya dan memakai harga beli terbaru adalah pilihan
     yang bisa dijelaskan: "harga mengikuti pembelian terakhir".
   */
-  if (stokLama <= 0) return rp(hargaMasuk);
+  // Harga lama 0 berarti stok pembuka belum pernah dinilai lewat pembelian.
+  // Jangan merata-ratakan pembelian pertama dengan kuantitas tak bernilai.
+  if (stokLama <= 0 || hargaLama <= 0) return rp(hargaMasuk);
 
   const nilaiLama = stokLama * hargaLama;
   const nilaiBaru = masuk * hargaMasuk;
@@ -115,6 +140,7 @@ export function kebutuhanBahan(
   item: BarisPesanan[],
   resepPerMenu: Map<number, BarisResep[]>,
   hargaPerBahan: Map<number, number>,
+  yieldPerBahan: Map<number, number> = new Map(),
 ): HasilKebutuhan {
   const kumpul = new Map<number, number>();
   const tanpaResep: number[] = [];
@@ -129,7 +155,12 @@ export function kebutuhanBahan(
       continue;
     }
     for (const r of resep) {
-      kumpul.set(r.bahan_id, (kumpul.get(r.bahan_id) ?? 0) + r.jumlah * it.jumlah);
+      // Takaran resep adalah jumlah bahan siap pakai (edible portion).
+      // Stok gudang harus mengeluarkan jumlah bahan beli setelah dibagi yield.
+      const yieldRaw = yieldPerBahan.get(r.bahan_id) ?? 100;
+      const yieldPersen = Number.isFinite(yieldRaw) && yieldRaw >= 1 && yieldRaw <= 100 ? yieldRaw : 100;
+      const stokMentah = r.jumlah * it.jumlah * 100 / yieldPersen;
+      kumpul.set(r.bahan_id, (kumpul.get(r.bahan_id) ?? 0) + stokMentah);
     }
   }
 
@@ -156,12 +187,12 @@ export function kebutuhanBahan(
 export const nilaiPakai = (p: PakaiBahan): number => rp(p.jumlah * p.harga_satuan);
 
 /**
- * Total HPP sekumpulan pemakaian.
+ * Total biaya bahan dari sekumpulan pemakaian.
  *
  * Dijumlah dari `nilaiPakai` per baris, BUKAN dari total bahan × harga
- * rata-rata. Bedanya kecil, tetapi yang pertama menjumlahkan angka yang
- * benar-benar tercatat di buku besar — sehingga HPP pesanan selalu sama
- * dengan jumlah baris gerakan stoknya saat diperiksa manual.
+ * rata-rata. Ini menjumlahkan biaya bahan siap pakai setelah yield dan
+ * dapat direkonsiliasi dengan stok mentah yang dikeluarkan. Q-Factor dan
+ * kemasan ditambahkan terpisah oleh `rincianHppMenu`.
  */
 export const totalHpp = (pakai: PakaiBahan[]): number =>
   pakai.reduce((n, p) => n + nilaiPakai(p), 0);
