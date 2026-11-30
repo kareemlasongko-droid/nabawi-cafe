@@ -57,16 +57,12 @@ export async function ambilMenuDijual() {
   const katalog = await ambilMenu();
   if (!katalog.ok) return katalog;
 
-  // Baca aturan resep lama dan tautan ke resep reusable di server saja;
-  // takaran serta HPP tidak pernah diteruskan ke katalog publik.
-  const [resepLama, resepTertaut] = await Promise.all([
-    db<{ menu_id: number }[]>("resep_menu", { q: "select=menu_id" }),
-    db<{ menu_id: number }[]>("menu_resep", { q: "select=menu_id" }),
-  ]);
-  if (!resepLama.ok) return { ok: false as const, pesan: resepLama.pesan };
-  if (!resepTertaut.ok) return { ok: false as const, pesan: resepTertaut.pesan };
+  // `resep_menu` tertutup untuk anon karena berisi takaran dan HPP.
+  // Kueri ini hanya di server; yang diteruskan ke klien tetap data menu publik.
+  const resep = await db<{ menu_id: number }[]>("resep_menu", { q: "select=menu_id" });
+  if (!resep.ok) return { ok: false as const, pesan: resep.pesan };
 
-  const menu = hanyaMenuDenganResep(katalog.data.menu, [...resepLama.data, ...resepTertaut.data]);
+  const menu = hanyaMenuDenganResep(katalog.data.menu, resep.data);
   const kategoriDipakai = new Set(menu.map((item) => item.kategori_id).filter((id): id is number => id !== null));
   return {
     ok: true as const,
@@ -152,13 +148,11 @@ export async function buatPesanan(masuk: {
   });
   if (!menuRes.ok) return { ok: false, pesan: menuRes.pesan };
 
-  const [resepLamaRes, resepTertautRes] = await Promise.all([
-    db<{ menu_id: number }[]>("resep_menu", { q: `select=menu_id&menu_id=in.(${ids.join(",")})` }),
-    db<{ menu_id: number }[]>("menu_resep", { q: `select=menu_id&menu_id=in.(${ids.join(",")})` }),
-  ]);
-  if (!resepLamaRes.ok) return { ok: false, pesan: resepLamaRes.pesan };
-  if (!resepTertautRes.ok) return { ok: false, pesan: resepTertautRes.pesan };
-  const menuDenganResep = new Set([...resepLamaRes.data, ...resepTertautRes.data].map((baris) => baris.menu_id));
+  const resepRes = await db<{ menu_id: number }[]>("resep_menu", {
+    q: `select=menu_id&menu_id=in.(${ids.join(",")})`,
+  });
+  if (!resepRes.ok) return { ok: false, pesan: resepRes.pesan };
+  const menuDenganResep = new Set(resepRes.data.map((baris) => baris.menu_id));
 
   const petaMenu = new Map(menuRes.data.map((x) => [x.id, x]));
 

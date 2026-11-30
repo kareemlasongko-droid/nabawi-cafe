@@ -48,7 +48,6 @@ export type Bahan = {
   nama: string;
   satuan: string;
   kategori: string;
-  kategori_id: number;
   harga_satuan: number;
   stok_minimum: number;
   aktif: boolean;
@@ -72,6 +71,17 @@ type Gerakan = {
 // ─────────────────────────────────────────────────────────────────────
 // Bahan & saldo
 // ─────────────────────────────────────────────────────────────────────
+
+const KATEGORI_BAHAN_VALID = new Set([
+  "Daging & protein",
+  "Sayuran",
+  "Bumbu",
+  "Karbohidrat",
+  "Susu & telur",
+  "Minyak & saus",
+  "Minuman",
+  "Lainnya",
+]);
 
 /**
  * Saldo stok seluruh bahan.
@@ -135,7 +145,6 @@ export async function buatBahan(masuk: {
   nama: string;
   satuan: string;
   kategori?: string;
-  kategori_id?: number;
   harga_satuan: number;
   stok_minimum?: number;
   stok_awal?: number;
@@ -148,23 +157,6 @@ export async function buatBahan(masuk: {
   if (!Number.isFinite(masuk.harga_satuan) || masuk.harga_satuan < 0) {
     return { ok: false, pesan: "Harga satuan tidak sah." };
   }
-  let kategoriId = Number(masuk.kategori_id) || 0;
-  let kategoriNama = (masuk.kategori ?? "").trim();
-  if (!kategoriId && kategoriNama) {
-    const kc = await db<{ id: number; nama: string }[]>("kategori_bahan", {
-      q: `select=id,nama&nama=eq.${encodeURIComponent(kategoriNama)}`,
-    });
-    if (!kc.ok) return { ok: false, pesan: kc.pesan };
-    kategoriId = kc.data[0]?.id ?? 0;
-    kategoriNama = kc.data[0]?.nama ?? "";
-  } else if (kategoriId) {
-    const kc = await db<{ id: number; nama: string }[]>("kategori_bahan", {
-      q: `select=id,nama&id=eq.${kategoriId}`,
-    });
-    if (!kc.ok) return { ok: false, pesan: kc.pesan };
-    kategoriNama = kc.data[0]?.nama ?? "";
-  }
-  if (!kategoriId || !kategoriNama) return { ok: false, pesan: "Pilih kategori bahan dari daftar." };
 
   /*
     INSERT bahan dan INSERT gerakan awal TIDAK atomik (PostgREST tanpa
@@ -180,8 +172,7 @@ export async function buatBahan(masuk: {
     body: {
       nama,
       satuan,
-      kategori: kategoriNama,
-      kategori_id: kategoriId,
+      kategori: KATEGORI_BAHAN_VALID.has(masuk.kategori ?? "Lainnya") ? masuk.kategori ?? "Lainnya" : "Lainnya",
       harga_satuan: rp(masuk.harga_satuan),
       stok_minimum: Number(masuk.stok_minimum ?? 0) || 0,
     },
@@ -214,32 +205,9 @@ export async function buatBahan(masuk: {
   return { ok: true, data: bahan };
 }
 
-export async function hapusBahan(id: number): Promise<Hasil<{ terhapus: true }>> {
-  if (!Number.isInteger(id) || id <= 0) return { ok: false, pesan: "Bahan tidak sah." };
-  const [baru, lama, gerakan, pembelian] = await Promise.all([
-    db<{ resep_id: number }[]>("resep_bahan", { q: `select=resep_id&bahan_id=eq.${id}` }),
-    db<{ menu_id: number }[]>("resep_menu", { q: `select=menu_id&bahan_id=eq.${id}` }),
-    db<{ id: number; jenis: string }[]>("gerakan_stok", { q: `select=id,jenis&bahan_id=eq.${id}` }),
-    db<{ id: number }[]>("pembelian_item", { q: `select=id&bahan_id=eq.${id}` }),
-  ]);
-  for (const r of [baru, lama, gerakan, pembelian]) if (!r.ok) return { ok: false, pesan: r.pesan };
-  const relasi: string[] = [];
-  if (baru.ok && baru.data.length) {
-    const ids = [...new Set(baru.data.map((x) => x.resep_id))];
-    const recipes = await db<{ id: number; nama: string }[]>("resep", { q: `select=id,nama&id=in.(${ids.join(",")})` });
-    relasi.push(`resep: ${recipes.ok ? recipes.data.map((x) => x.nama).join(", ") : ids.join(", ")}`);
-  }
-  if (lama.ok && lama.data.length) relasi.push(`resep menu lama: ${lama.data.length}`);
-  if (gerakan.ok && gerakan.data.length) relasi.push(`riwayat stok: ${gerakan.data.length} catatan`);
-  if (pembelian.ok && pembelian.data.length) relasi.push(`pembelian: ${pembelian.data.length} catatan`);
-  if (relasi.length) return { ok: false, pesan: `Bahan tidak bisa dihapus karena masih terhubung ke ${relasi.join("; ")}. Arsipkan bahan jika sudah tidak digunakan.` };
-  const r = await db("bahan", { method: "DELETE", q: `id=eq.${id}` });
-  return r.ok ? { ok: true, data: { terhapus: true } } : { ok: false, pesan: r.pesan };
-}
-
 export async function ubahBahan(
   id: number,
-  patch: Partial<Pick<Bahan, "nama" | "satuan" | "kategori" | "kategori_id" | "stok_minimum" | "aktif" | "catatan">>,
+  patch: Partial<Pick<Bahan, "nama" | "satuan" | "kategori" | "stok_minimum" | "aktif" | "catatan">>,
 ): Promise<Hasil<Bahan>> {
   /*
     `harga_satuan` SENGAJA tidak bisa diubah langsung.
@@ -254,13 +222,8 @@ export async function ubahBahan(
     Untuk mengoreksi harga karena salah input, pakai pembelian koreksi.
   */
   if (!Object.keys(patch).length) return { ok: false, pesan: "Tidak ada yang diubah." };
-  if (patch.kategori_id !== undefined) {
-    const kategori = await db<{ nama: string }[]>("kategori_bahan", {
-      q: `select=nama&id=eq.${patch.kategori_id}`,
-    });
-    if (!kategori.ok) return { ok: false, pesan: kategori.pesan };
-    if (!kategori.data[0]) return { ok: false, pesan: "Kategori bahan tidak ditemukan." };
-    patch.kategori = kategori.data[0].nama;
+  if (patch.kategori !== undefined && !KATEGORI_BAHAN_VALID.has(patch.kategori)) {
+    return { ok: false, pesan: "Kategori bahan tidak dikenal." };
   }
   const r = await db<Bahan[]>("bahan", {
     method: "PATCH",
@@ -383,44 +346,67 @@ export async function simpanResep(
 
 /** HPP satu porsi seluruh menu, untuk tab HPP di admin. */
 export async function hppSemuaMenu(): Promise<
-  Hasil<{ menu_id: number; nama: string; harga: number; hpp: number; laba: number; persen: number | null; lengkap: boolean; perkiraan: boolean; jumlah_bahan: number; resep_nama: string[] }[]>
+  Hasil<
+    {
+      menu_id: number;
+      nama: string;
+      harga: number;
+      hpp: number;
+      laba: number;
+      persen: number | null;
+      lengkap: boolean;
+      perkiraan: boolean;
+      jumlah_bahan: number;
+    }[]
+  >
 > {
-  const [menuRes, legacyRes, linksRes, recipeRowsRes, bahanRes, recipeInfoRes] = await Promise.all([
-    db<{ id: number; nama: string; harga: number }[]>("menu", { q: "select=id,nama,harga&order=nama.asc" }),
-    db<{ menu_id: number; bahan_id: number; jumlah: number; perkiraan: boolean }[]>("resep_menu", { q: "select=menu_id,bahan_id,jumlah,perkiraan" }),
-    db<{ menu_id: number; resep_id: number; jumlah: number }[]>("menu_resep", { q: "select=menu_id,resep_id,jumlah" }),
-    db<{ resep_id: number; bahan_id: number; jumlah: number; perkiraan: boolean }[]>("resep_bahan", { q: "select=resep_id,bahan_id,jumlah,perkiraan" }),
-    db<{ id: number; harga_satuan: number }[]>("bahan", { q: "select=id,harga_satuan" }),
-    db<{ id: number; nama: string }[]>("resep", { q: "select=id,nama" }),
+  const [menuRes, resepRes, bahanRes] = await Promise.all([
+    db<{ id: number; nama: string; harga: number }[]>("menu", {
+      q: "select=id,nama,harga&order=nama.asc",
+    }),
+    db<{ menu_id: number; bahan_id: number; jumlah: number; perkiraan: boolean }[]>("resep_menu", {
+      q: "select=menu_id,bahan_id,jumlah,perkiraan",
+    }),
+    db<Bahan[]>("bahan", { q: "select=id,harga_satuan" }),
   ]);
-  for (const r of [menuRes, legacyRes, linksRes, recipeRowsRes, bahanRes, recipeInfoRes]) if (!r.ok) return { ok: false, pesan: r.pesan };
-  if (!menuRes.ok || !legacyRes.ok || !linksRes.ok || !recipeRowsRes.ok || !bahanRes.ok || !recipeInfoRes.ok) return { ok: false, pesan: "Data HPP menu gagal dibaca." };
+  if (!menuRes.ok) return { ok: false, pesan: menuRes.pesan };
+  if (!resepRes.ok) return { ok: false, pesan: resepRes.pesan };
+  if (!bahanRes.ok) return { ok: false, pesan: bahanRes.pesan };
 
-  const harga = new Map(bahanRes.data.map((b) => [b.id, Number(b.harga_satuan)]));
-  const recipeLines = new Map<number, typeof recipeRowsRes.data>();
-  for (const row of recipeRowsRes.data) recipeLines.set(row.resep_id, [...(recipeLines.get(row.resep_id) ?? []), row]);
+  const harga = new Map(bahanRes.data.map((b) => [b.id, b.harga_satuan]));
   const perMenu = new Map<number, { biaya: number; kosong: boolean; perkiraan: boolean; n: number }>();
-  const tambah = (menuId: number, bahanId: number, jumlah: number, perkiraan: boolean) => {
-    const k = perMenu.get(menuId) ?? { biaya: 0, kosong: false, perkiraan: false, n: 0 };
-    const unit = harga.get(bahanId) ?? 0;
-    if (unit <= 0) k.kosong = true;
-    k.biaya += rp(jumlah * unit); k.n += 1; k.perkiraan ||= perkiraan;
-    perMenu.set(menuId, k);
-  };
-  const menuTertaut = new Set(linksRes.data.map((x) => x.menu_id));
-  for (const link of linksRes.data) for (const row of recipeLines.get(link.resep_id) ?? []) tambah(link.menu_id, row.bahan_id, Number(row.jumlah) * Number(link.jumlah), row.perkiraan);
-  // Backward compatibility: existing per-menu recipes are used until that
-  // menu receives at least one reusable recipe link.
-  for (const row of legacyRes.data) if (!menuTertaut.has(row.menu_id)) tambah(row.menu_id, row.bahan_id, Number(row.jumlah), row.perkiraan);
-  const namaResep = new Map(recipeInfoRes.data.map((r) => [r.id, r.nama]));
-  const resepUntukMenu = new Map<number, string[]>();
-  for (const link of linksRes.data) resepUntukMenu.set(link.menu_id, [...(resepUntukMenu.get(link.menu_id) ?? []), namaResep.get(link.resep_id) ?? `Resep #${link.resep_id}`]);
-  for (const row of legacyRes.data) if (!menuTertaut.has(row.menu_id) && !resepUntukMenu.has(row.menu_id)) resepUntukMenu.set(row.menu_id, ["Resep lama"]);
 
-  return { ok: true, data: menuRes.data.map((m) => {
-    const k = perMenu.get(m.id); const hpp = k?.biaya ?? 0; const { laba, persen } = marginKotor(m.harga, hpp);
-    return { menu_id: m.id, nama: m.nama, harga: m.harga, hpp, laba, persen, lengkap: !!k && k.n > 0 && !k.kosong, perkiraan: k?.perkiraan ?? false, jumlah_bahan: k?.n ?? 0, resep_nama: resepUntukMenu.get(m.id) ?? [] };
-  }) };
+  for (const r of resepRes.data) {
+    const k = perMenu.get(r.menu_id) ?? { biaya: 0, kosong: false, perkiraan: false, n: 0 };
+    const h = harga.get(r.bahan_id) ?? 0;
+    if (h <= 0) k.kosong = true;
+    k.biaya += rp(Number(r.jumlah) * h);
+    k.n += 1;
+    if (r.perkiraan) k.perkiraan = true;
+    perMenu.set(r.menu_id, k);
+  }
+
+  return {
+    ok: true,
+    data: menuRes.data.map((m) => {
+      const k = perMenu.get(m.id);
+      const hpp = k?.biaya ?? 0;
+      const { laba, persen } = marginKotor(m.harga, hpp);
+      return {
+        menu_id: m.id,
+        nama: m.nama,
+        harga: m.harga,
+        hpp,
+        laba,
+        persen,
+        // Menu tanpa resep BUKAN "lengkap dengan HPP 0" — tanpaResep jelas
+        // belum bisa dihitung dan harus tampil berbeda.
+        lengkap: !!k && k.n > 0 && !k.kosong,
+        perkiraan: k?.perkiraan ?? false,
+        jumlah_bahan: k?.n ?? 0,
+      };
+    }),
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -823,29 +809,26 @@ export async function potongStokPesanan(
     ...new Set(itemRes.data.map((i) => i.menu_id).filter((x): x is number => typeof x === "number")),
   ];
 
-  const [resepRes, linkRes, bahanRes, menuRes, resepBahanRes] = await Promise.all([
-    menuIds.length ? db<{ menu_id: number; bahan_id: number; jumlah: number }[]>("resep_menu", { q: `select=menu_id,bahan_id,jumlah&menu_id=in.(${menuIds.join(",")})` }) : Promise.resolve({ ok: true as const, data: [] }),
-    menuIds.length ? db<{ menu_id: number; resep_id: number; jumlah: number }[]>("menu_resep", { q: `select=menu_id,resep_id,jumlah&menu_id=in.(${menuIds.join(",")})` }) : Promise.resolve({ ok: true as const, data: [] }),
+  const [resepRes, bahanRes, menuRes] = await Promise.all([
+    menuIds.length
+      ? db<{ menu_id: number; bahan_id: number; jumlah: number }[]>("resep_menu", {
+          q: `select=menu_id,bahan_id,jumlah&menu_id=in.(${menuIds.join(",")})`,
+        })
+      : Promise.resolve({ ok: true as const, data: [] }),
     db<Bahan[]>("bahan", { q: "select=id,nama,harga_satuan" }),
-    menuIds.length ? db<{ id: number; nama: string }[]>("menu", { q: `select=id,nama&id=in.(${menuIds.join(",")})` }) : Promise.resolve({ ok: true as const, data: [] }),
-    db<{ resep_id: number; bahan_id: number; jumlah: number }[]>("resep_bahan", { q: "select=resep_id,bahan_id,jumlah" }),
+    menuIds.length
+      ? db<{ id: number; nama: string }[]>("menu", { q: `select=id,nama&id=in.(${menuIds.join(",")})` })
+      : Promise.resolve({ ok: true as const, data: [] }),
   ]);
-  for (const r of [resepRes, linkRes, bahanRes, menuRes, resepBahanRes]) if (!r.ok) return { ok: false, pesan: r.pesan };
-  if (!resepRes.ok || !linkRes.ok || !bahanRes.ok || !menuRes.ok || !resepBahanRes.ok) return { ok: false, pesan: "Data resep stok gagal dibaca." };
+  if (!resepRes.ok) return { ok: false, pesan: resepRes.pesan };
+  if (!bahanRes.ok) return { ok: false, pesan: bahanRes.pesan };
+  if (!menuRes.ok) return { ok: false, pesan: menuRes.pesan };
 
   const resepPerMenu = new Map<number, BarisResep[]>();
-  const recipeLines = new Map<number, typeof resepBahanRes.data>();
-  for (const row of resepBahanRes.data) recipeLines.set(row.resep_id, [...(recipeLines.get(row.resep_id) ?? []), row]);
-  const menusWithLinks = new Set(linkRes.data.map((x) => x.menu_id));
-  for (const link of linkRes.data) for (const row of recipeLines.get(link.resep_id) ?? []) {
-    const arr = resepPerMenu.get(link.menu_id) ?? [];
-    arr.push({ bahan_id: row.bahan_id, jumlah: Number(row.jumlah) * Number(link.jumlah) });
-    resepPerMenu.set(link.menu_id, arr);
-  }
-  for (const row of resepRes.data) if (!menusWithLinks.has(row.menu_id)) {
-    const arr = resepPerMenu.get(row.menu_id) ?? [];
-    arr.push({ bahan_id: row.bahan_id, jumlah: Number(row.jumlah) });
-    resepPerMenu.set(row.menu_id, arr);
+  for (const r of resepRes.data) {
+    const arr = resepPerMenu.get(r.menu_id) ?? [];
+    arr.push({ bahan_id: r.bahan_id, jumlah: Number(r.jumlah) });
+    resepPerMenu.set(r.menu_id, arr);
   }
   const hargaPerBahan = new Map(bahanRes.data.map((b) => [b.id, b.harga_satuan]));
   const namaBahan = new Map(bahanRes.data.map((b) => [b.id, b.nama]));
