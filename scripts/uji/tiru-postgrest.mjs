@@ -271,7 +271,7 @@ const bawaan = {
     ...b,
   }),
   item_pesanan: (b) => ({ catatan: null, pilihan: [], ...b }),
-  menu: (b) => ({ deskripsi: "", foto_url: null, tersedia: true, rekomendasi: false, pilihan: null, draf: false, q_factor_persen: 0, biaya_kemasan: 0, ...b }),
+  menu: (b) => ({ deskripsi: "", foto_url: null, tersedia: true, rekomendasi: false, pilihan: null, draf: false, kategori_id: null, q_factor_persen: 0, biaya_kemasan: 0, ...b }),
   meja: (b) => ({ aktif: true, status: "kosong", kapasitas: 4, ...b }),
   pembayaran: (b) => ({ kembalian: 0, diterima: 0, metode: "tunai", ...b }),
   hpp_pesanan: (b) => ({ dibuat_at: sekarang(), lengkap: true, ...b }),
