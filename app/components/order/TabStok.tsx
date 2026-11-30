@@ -160,6 +160,7 @@ function BagianBahan() {
   const [sibuk, setSibuk] = useState(false);
   const [formBuka, setFormBuka] = useState(false);
   const [cari, setCari] = useState("");
+  const [kategoriSaring, setKategoriSaring] = useState<string>("semua");
   const [kategoriSibuk, setKategoriSibuk] = useState<number | null>(null);
 
   const muat = useCallback(async () => {
@@ -181,12 +182,23 @@ function BagianBahan() {
     muat();
   }, [muat]);
 
-  const bahanTersaring = useMemo(() => {
+  const bahanSetelahCari = useMemo(() => {
     const q = cari.trim().toLocaleLowerCase("id-ID");
     return (bahan ?? []).filter(
       (b) => !q || b.nama.toLocaleLowerCase("id-ID").includes(q) || (b.kategori ?? "Lainnya").toLocaleLowerCase("id-ID").includes(q),
     );
   }, [bahan, cari]);
+  const bahanTersaring = useMemo(
+    () => bahanSetelahCari.filter((b) => kategoriSaring === "semua" || (b.kategori || "Lainnya") === kategoriSaring),
+    [bahanSetelahCari, kategoriSaring],
+  );
+  const jumlahPerKategori = useMemo(
+    () => new Map(KATEGORI_BAHAN.map((kategori) => [
+      kategori,
+      bahanSetelahCari.filter((b) => (b.kategori || "Lainnya") === kategori).length,
+    ])),
+    [bahanSetelahCari],
+  );
   const hampirHabis = useMemo(
     () => bahanTersaring.filter((b) => b.aktif && b.status === "kritis"),
     [bahanTersaring],
@@ -197,14 +209,6 @@ function BagianBahan() {
   );
   const belumDicatat = useMemo(
     () => bahanTersaring.filter((b) => b.aktif && b.status === "belum_dicatat"),
-    [bahanTersaring],
-  );
-  const kelompokKategori = useMemo(
-    () =>
-      KATEGORI_BAHAN.map((kategori) => ({
-        kategori,
-        bahan: bahanTersaring.filter((b) => (b.kategori || "Lainnya") === kategori),
-      })).filter((kelompok) => kelompok.bahan.length > 0),
     [bahanTersaring],
   );
   const nilaiTotal = useMemo(() => (bahan ?? []).reduce((n, b) => n + b.nilai, 0), [bahan]);
@@ -259,16 +263,62 @@ function BagianBahan() {
       )}
 
       {bahan && bahan.length > 0 && (
-        <label className="flex h-10 items-center gap-2 rounded-[0.625rem] border border-bersih-200 bg-bersih-0 px-3">
-          <span className="text-tinta-400" aria-hidden="true">⌕</span>
-          <span className="sr-only">Cari bahan</span>
-          <input
-            value={cari}
-            onChange={(e) => setCari(e.target.value)}
-            placeholder="Cari nama atau kategori bahan…"
-            className="w-full bg-transparent text-[0.8125rem] outline-none"
-          />
-        </label>
+        <section className="rounded-[0.875rem] bg-bersih-0 p-2.5 shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)]">
+          <label className="relative block">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-tinta-500" aria-hidden="true">⌕</span>
+            <span className="sr-only">Cari bahan</span>
+            <input
+              value={cari}
+              onChange={(e) => setCari(e.target.value)}
+              type="search"
+              inputMode="search"
+              enterKeyHint="search"
+              placeholder="Cari bahan atau kategori…"
+              aria-label="Cari bahan atau kategori"
+              className="h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 pl-9 pr-3 text-[0.9375rem] text-tinta-900 outline-none placeholder:text-tinta-500 focus:border-tinta-700"
+            />
+          </label>
+
+          <div role="group" aria-label="Saring bahan berdasarkan kategori" className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <button
+              type="button"
+              onClick={() => setKategoriSaring("semua")}
+              aria-pressed={kategoriSaring === "semua"}
+              className={[
+                "flex h-11 shrink-0 items-center gap-1 rounded-full px-3 text-[0.8125rem] font-bold transition sm:h-9",
+                kategoriSaring === "semua"
+                  ? "bg-forest-900 text-cream-50"
+                  : "bg-bersih-100 text-tinta-700 hover:bg-bersih-200 active:bg-bersih-200",
+              ].join(" ")}
+            >
+              Semua <span className="tabular-nums opacity-60">{bahanSetelahCari.length}</span>
+            </button>
+            {KATEGORI_BAHAN.map((kategori) => {
+              const jumlah = jumlahPerKategori.get(kategori) ?? 0;
+              const aktif = kategoriSaring === kategori;
+              return (
+                <button
+                  key={kategori}
+                  type="button"
+                  onClick={() => setKategoriSaring(aktif ? "semua" : kategori)}
+                  aria-pressed={aktif}
+                  className={[
+                    "flex h-11 shrink-0 items-center gap-1 rounded-full px-3 text-[0.8125rem] font-bold transition sm:h-9",
+                    aktif
+                      ? "bg-forest-900 text-cream-50"
+                      : "bg-bersih-100 text-tinta-700 hover:bg-bersih-200 active:bg-bersih-200",
+                  ].join(" ")}
+                >
+                  {kategori} <span className="tabular-nums opacity-60">{jumlah}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <p aria-live="polite" className="mt-2 text-right text-[0.6875rem] tabular-nums text-tinta-500">
+            {bahanTersaring.length} dari {bahan?.length ?? 0} bahan
+          </p>
+        </section>
       )}
 
       {bahan && bahan.length > 0 && (
@@ -316,13 +366,10 @@ function BagianBahan() {
         <KotakKosong judul="Bahan tidak ditemukan" isi="Coba kata pencarian lain." />
       )}
 
-      {kelompokKategori.map(({ kategori, bahan: daftar }) => (
-        <section key={kategori} className="overflow-hidden rounded-[0.875rem] border border-bersih-200 bg-bersih-0">
-          <h3 className="border-b border-bersih-200 bg-bersih-50 px-3 py-2 text-[0.75rem] font-extrabold text-tinta-800">
-            {kategori} <span className="font-medium text-tinta-500">· {daftar.length}</span>
-          </h3>
+      {bahanTersaring.length > 0 && (
+        <section className="overflow-hidden rounded-[0.875rem] border border-bersih-200 bg-bersih-0">
           <ul className="divide-y divide-bersih-200">
-            {daftar.map((b) => (
+            {bahanTersaring.map((b) => (
               <li key={b.id} className="flex items-center gap-2 px-3 py-2">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline gap-2">
@@ -363,7 +410,7 @@ function BagianBahan() {
             ))}
           </ul>
         </section>
-      ))}
+      )}
     </div>
   );
 }
