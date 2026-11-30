@@ -199,20 +199,21 @@ function BagianBahan() {
     ])),
     [bahanSetelahCari],
   );
+  // Ringkasan stok selalu memakai seluruh bahan aktif, bukan daftar yang
+  // sedang dipersempit oleh pencarian atau chip kategori. Dengan begitu,
+  // bahan berstatus habis tidak menghilang dari ringkasan saat daftar disaring.
   const hampirHabis = useMemo(
-    () => bahanTersaring.filter((b) => b.aktif && b.status === "kritis"),
-    [bahanTersaring],
+    () => (bahan ?? []).filter((b) => b.aktif && b.status === "kritis"),
+    [bahan],
   );
   const habis = useMemo(
-    () => bahanTersaring.filter((b) => b.aktif && b.status === "habis"),
-    [bahanTersaring],
+    () => (bahan ?? []).filter((b) => b.aktif && b.status === "habis"),
+    [bahan],
   );
   const belumDicatat = useMemo(
-    () => bahanTersaring.filter((b) => b.aktif && b.status === "belum_dicatat"),
-    [bahanTersaring],
+    () => (bahan ?? []).filter((b) => b.aktif && b.status === "belum_dicatat"),
+    [bahan],
   );
-  const nilaiTotal = useMemo(() => (bahan ?? []).reduce((n, b) => n + b.nilai, 0), [bahan]);
-
   const ubahKategori = async (b: Bahan, kategori: string) => {
     setKategoriSibuk(b.id);
     setPesan("");
@@ -237,10 +238,7 @@ function BagianBahan() {
 
   return (
     <div className="grid gap-3">
-      <div className="flex items-center gap-2">
-        <p className="flex-1 text-[0.8125rem] text-tinta-500">
-          {bahan ? `${bahan.length} bahan · nilai stok ${rupiah(nilaiTotal)}` : "Memuat…"}
-        </p>
+      <div className="flex justify-end">
         <button
           type="button"
           onClick={() => setFormBuka((b) => !b)}
@@ -324,22 +322,52 @@ function BagianBahan() {
       {bahan && bahan.length > 0 && (
         <section className="rounded-[0.875rem] border border-amber-200 bg-amber-50 p-3">
           <h3 className="text-[0.75rem] font-extrabold text-amber-900">Hampir habis · {hampirHabis.length}</h3>
-          <p className="mt-1 text-[0.75rem] leading-snug text-amber-900">
-            {hampirHabis.length > 0
-              ? hampirHabis.map((b) => `${b.nama} (${fmt(b.stok)} ${b.satuan})`).join(" · ")
-              : "Tidak ada bahan yang hampir habis."}
-          </p>
+          {hampirHabis.length > 0 ? (
+            <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+              {hampirHabis.map((b) => (
+                <li key={b.id} className="rounded-[0.625rem] border border-amber-200 bg-white p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-[0.8125rem] font-bold text-tinta-900">{b.nama}</p>
+                    <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[0.625rem] font-extrabold text-amber-900">
+                      Hampir habis
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[0.6875rem] text-tinta-700">
+                    Stok {fmt(b.stok)} {b.satuan} · minimum {fmt(b.stok_minimum)} {b.satuan}
+                  </p>
+                  <p className="mt-0.5 text-[0.625rem] text-tinta-500">{b.kategori || "Lainnya"}</p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-1 text-[0.75rem] text-amber-900">Tidak ada bahan aktif yang hampir habis.</p>
+          )}
         </section>
       )}
 
       {bahan && bahan.length > 0 && (
         <section className="rounded-[0.875rem] border border-sela-200 bg-sela-50 p-3">
           <h3 className="text-[0.75rem] font-extrabold text-sela-800">Habis · {habis.length}</h3>
-          <p className="mt-1 text-[0.75rem] leading-snug text-sela-800">
-            {habis.length > 0
-              ? habis.map((b) => `${b.nama} (${fmt(b.stok)} ${b.satuan})`).join(" · ")
-              : "Tidak ada bahan yang habis."}
-          </p>
+          {habis.length > 0 ? (
+            <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+              {habis.map((b) => (
+                <li key={b.id} className="rounded-[0.625rem] border border-sela-200 bg-white p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-[0.8125rem] font-bold text-tinta-900">{b.nama}</p>
+                    <span className="shrink-0 rounded-full bg-sela-700 px-2 py-0.5 text-[0.625rem] font-extrabold text-white">
+                      Habis
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[0.6875rem] text-tinta-700">
+                    Stok {fmt(b.stok)} {b.satuan} · minimum {fmt(b.stok_minimum)} {b.satuan}
+                  </p>
+                  <p className="mt-0.5 text-[0.625rem] text-tinta-500">{b.kategori || "Lainnya"}</p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-1 text-[0.75rem] text-sela-800">Tidak ada bahan aktif yang habis.</p>
+          )}
         </section>
       )}
 
@@ -377,16 +405,18 @@ function BagianBahan() {
                     <span
                       className={[
                         "shrink-0 rounded px-1 py-px text-[0.5625rem] font-extrabold uppercase",
-                        b.status === "habis"
-                          ? "bg-sela-700 text-white"
-                          : b.status === "kritis"
-                            ? "bg-amber-100 text-amber-900"
-                            : b.status === "belum_dicatat"
-                              ? "bg-bersih-200 text-tinta-700"
-                              : "bg-daun-100 text-forest-700",
+                        !b.aktif
+                          ? "bg-bersih-200 text-tinta-700"
+                          : b.status === "habis"
+                            ? "bg-sela-700 text-white"
+                            : b.status === "kritis"
+                              ? "bg-amber-100 text-amber-900"
+                              : b.status === "belum_dicatat"
+                                ? "bg-bersih-200 text-tinta-700"
+                                : "bg-daun-100 text-forest-700",
                       ].join(" ")}
                     >
-                      {b.status === "belum_dicatat" ? "belum dicatat" : b.status}
+                      {!b.aktif ? "nonaktif" : b.status === "belum_dicatat" ? "belum dicatat" : b.status}
                     </span>
                   </div>
                   <p className="mt-0.5 text-[0.6875rem] text-tinta-500">
@@ -516,6 +546,13 @@ function OpnameKecil({
   const [fisik, setFisik] = useState("");
   const [pesan, setPesan] = useState("");
 
+  const batal = () => {
+    if (sibuk) return;
+    setFisik("");
+    setPesan("");
+    setBuka(false);
+  };
+
   const kirim = async () => {
     if (sibuk) return;
     onSibuk(true);
@@ -579,6 +616,15 @@ function OpnameKecil({
           className="h-11 sm:h-8 shrink-0 rounded-[0.5rem] bg-forest-900 px-2 text-[0.8125rem] sm:text-[0.6875rem] font-bold text-cream-50 transition hover:bg-forest-800 disabled:opacity-40"
         >
           OK
+        </button>
+        <button
+          type="button"
+          onClick={batal}
+          disabled={sibuk}
+          aria-label={`Batalkan opname ${bahan.nama}`}
+          className="h-11 sm:h-8 shrink-0 rounded-[0.5rem] border border-bersih-200 px-2 text-[0.75rem] sm:text-[0.625rem] font-bold text-tinta-700 disabled:opacity-50"
+        >
+          Batal
         </button>
       </div>
       {pesan && <p className="mt-1 text-[0.625rem] leading-snug text-tinta-500">{pesan}</p>}
