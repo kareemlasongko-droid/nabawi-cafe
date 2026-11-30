@@ -888,7 +888,10 @@ function BagianResep({
               isi={menu.length === 0 ? "Tambahkan menu terlebih dahulu untuk membuat resep." : "Coba kata pencarian atau kategori lain."}
             />
           ) : (
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <ul
+              className="grid w-full min-w-0 gap-3"
+              style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 16rem), 1fr))" }}
+            >
               {menuTersaring.map((m) => {
                 const aktif = dipilih === m.id;
                 const adaResep = m.jumlah_bahan > 0;
