@@ -658,6 +658,29 @@ const server = createServer((req, res) => {
         res.end(JSON.stringify(sebelum - tabel.resep_menu.length));
         return;
       }
+      if (rpcNama === "hapus_menu") {
+        const menu_id = Number(isi.p_menu_id);
+        const indeksMenu = tabel.menu.findIndex((x) => x.id === menu_id);
+        if (indeksMenu < 0) {
+          res.statusCode = 400;
+          res.end(JSON.stringify({ message: "Menu tidak ditemukan" }));
+          return;
+        }
+        const menunggu = tabel.item_pesanan.some((item) =>
+          item.menu_id === menu_id && tabel.pesanan.some((p) => item.pesanan_id === p.id && p.status_bayar === "menunggu" && !["ditolak", "dibatalkan"].includes(p.status))
+        );
+        if (menunggu) {
+          res.statusCode = 400;
+          res.end(JSON.stringify({ message: "Menu masih ada dalam pesanan yang menunggu pembayaran." }));
+          return;
+        }
+        tabel.menu.splice(indeksMenu, 1);
+        tabel.resep_menu = tabel.resep_menu.filter((x) => x.menu_id !== menu_id);
+        tabel.item_pesanan.filter((item) => item.menu_id === menu_id).forEach((item) => { item.menu_id = null; });
+        res.statusCode = 200;
+        res.end(JSON.stringify(menu_id));
+        return;
+      }
       const masuk = Array.isArray(isi) ? isi : [isi];
       const isiBawaan = bawaan[namaTabel];
       const dibuat = [];

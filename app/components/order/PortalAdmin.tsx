@@ -362,6 +362,37 @@ export function PortalAdmin({
     }
   }
 
+  async function hapusMenu(m: Menu) {
+    if (!bisaUbah || sibuk) return;
+    const setuju = window.confirm(
+      `Hapus menu “${m.nama}” secara permanen?\n\nResepnya ikut terhapus. Riwayat pesanan tetap menyimpan nama dan harga saat dipesan, tetapi tautan ke menu ini dilepas. Menu yang masih menunggu pembayaran tidak bisa dihapus.\n\nTindakan ini tidak dapat dibatalkan.`,
+    );
+    if (!setuju) return;
+
+    setSibuk(true);
+    setGalat("");
+    try {
+      const res = await fetch(`/api/order/menu?id=${m.id}`, { method: "DELETE" });
+      const j = await res.json();
+      if (!res.ok) {
+        setGalat(j.pesan ?? "Menu gagal dihapus.");
+        return;
+      }
+      setMenu((daftar) => daftar.filter((item) => item.id !== m.id));
+      setHppMenu((sebelumnya) => {
+        const berikutnya = new Map(sebelumnya);
+        berikutnya.delete(m.id);
+        return berikutnya;
+      });
+      setTersimpan(`Menu “${m.nama}” dan resepnya dihapus`);
+      setTimeout(() => setTersimpan(""), 3500);
+    } catch {
+      setGalat("Koneksi terputus. Menu belum dipastikan terhapus.");
+    } finally {
+      setSibuk(false);
+    }
+  }
+
   async function simpanBaru(data: {
     nama: string;
     deskripsi: string;
@@ -879,10 +910,18 @@ export function PortalAdmin({
                         <button
                           type="button"
                           onClick={() => setSunting(m)}
-                          disabled={!bisaUbah}
+                          disabled={!bisaUbah || sibuk}
                           className="h-10 rounded-[0.5rem] border border-bersih-200 px-2 text-[0.75rem] font-bold text-tinta-700 disabled:opacity-40"
                         >
                           Ubah produk
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void hapusMenu(m)}
+                          disabled={!bisaUbah || sibuk}
+                          className="col-span-2 h-10 rounded-[0.5rem] border border-red-300 px-2 text-[0.75rem] font-bold text-red-800 disabled:opacity-40"
+                        >
+                          Hapus menu
                         </button>
                       </div>
                     </div>
