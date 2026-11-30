@@ -30,6 +30,7 @@ import {
   daftarPembelian,
   hppHarian,
   hppSemuaMenu,
+  hapusResepMenu,
   opname,
   resepMenu,
   riwayatStok,
@@ -186,6 +187,11 @@ export async function POST(req: Request) {
           }),
         );
         return jawab(r);
+      }
+      case "hapus_resep": {
+        const menuId = Number(b.menu_id);
+        if (!Number.isInteger(menuId) || menuId <= 0) return salah("menu_id wajib diisi.");
+        return jawab(await hapusResepMenu(menuId));
       }
       case "pembelian": {
         const item = Array.isArray(b.item) ? b.item : [];

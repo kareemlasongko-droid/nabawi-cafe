@@ -234,6 +234,12 @@ const terbit = await json("/api/order/menu", "PATCH", { id: menuDrafId, tersedia
 cek("menu dengan resep bisa diterbitkan", terbit.status === 200, String(terbit.status));
 const katalogTerbit = await json("/api/order/menu/tersedia");
 cek("menu terbit masuk katalog pelanggan", katalogTerbit.data?.menu?.some((m) => m.id === menuDrafId));
+const hapusResep = await stok({ aksi: "hapus_resep", menu_id: menuDrafId, oleh: "uji" });
+cek("resep bisa dihapus", hapusResep.status === 200, String(hapusResep.status));
+const resepTerhapus = await json(`/api/order/stok?lihat=resep&menu_id=${menuDrafId}`);
+cek("seluruh baris resep terhapus", resepTerhapus.data?.baris?.length === 0);
+const katalogSetelahHapus = await json("/api/order/menu/tersedia");
+cek("hapus resep otomatis menarik menu dari katalog", !katalogSetelahHapus.data?.menu?.some((m) => m.id === menuDrafId));
 
 // Ganti resep harus MENGGANTI, bukan menambah.
 const r2 = await stok({

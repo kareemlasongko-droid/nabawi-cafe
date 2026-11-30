@@ -345,6 +345,21 @@ export async function simpanResep(
   return { ok: true, data: { jumlah: bersih.length } };
 }
 
+/** Hapus resep dan nonaktifkan menu dalam satu transaksi database. */
+export async function hapusResepMenu(
+  menuId: number,
+): Promise<Hasil<{ jumlah: number }>> {
+  if (!Number.isInteger(menuId) || menuId <= 0) {
+    return { ok: false, pesan: "Menu tidak sah." };
+  }
+  const hasil = await db("rpc/hapus_resep_menu", {
+    method: "POST",
+    body: { p_menu_id: menuId },
+  });
+  if (!hasil.ok) return { ok: false, pesan: hasil.pesan };
+  return { ok: true, data: { jumlah: 0 } };
+}
+
 /** HPP satu porsi seluruh menu, untuk tab HPP di admin. */
 export async function hppSemuaMenu(): Promise<
   Hasil<

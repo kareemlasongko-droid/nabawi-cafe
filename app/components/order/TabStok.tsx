@@ -773,6 +773,7 @@ function EditorResep({
   const [sibuk, setSibuk] = useState(false);
   const [kotor, setKotor] = useState(false);
   const [terbitkanSibuk, setTerbitkanSibuk] = useState(false);
+  const [menuDraf, setMenuDraf] = useState(draf);
 
   const muat = useCallback(async () => {
     setPesan("");
@@ -794,6 +795,10 @@ function EditorResep({
   useEffect(() => {
     muat();
   }, [muat]);
+
+  useEffect(() => {
+    setMenuDraf(draf);
+  }, [menu.id, draf]);
 
   /*
     HPP dihitung LANGSUNG saat mengetik, memakai harga bahan yang sudah
@@ -865,6 +870,37 @@ function EditorResep({
     }
   };
 
+  const hapusResep = async () => {
+    if (sibuk || !resep?.baris.length) return;
+    const setuju = window.confirm(
+      `Hapus resep ${menu.nama}? Menu akan dijadikan draf dan dinonaktifkan, sehingga tidak tampil dan tidak bisa dipesan sampai resep dibuat lagi dan diterbitkan.`,
+    );
+    if (!setuju) return;
+
+    setSibuk(true);
+    setPesan("");
+    try {
+      const r = await fetch("/api/order/stok", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ aksi: "hapus_resep", menu_id: menu.id, oleh: "admin" }),
+      });
+      const j = await r.json();
+      if (!r.ok) {
+        setPesan(j.pesan ?? "Resep gagal dihapus.");
+        return;
+      }
+      setMenuDraf(true);
+      await muat();
+      onSelesai();
+      setPesan("Resep dihapus. Menu dinonaktifkan dan kembali menjadi draf.");
+    } catch {
+      setPesan("Koneksi terputus. Resep belum dipastikan terhapus.");
+    } finally {
+      setSibuk(false);
+    }
+  };
+
   const margin = menu.harga > 0 ? Math.round(((menu.harga - hppDraf.total) / menu.harga) * 1000) / 10 : null;
 
   return (
@@ -878,9 +914,9 @@ function EditorResep({
         </span>
       </div>
 
-      {draf && (
+      {menuDraf && (
         <p className="mt-1 rounded bg-amber-50 px-2 py-1 text-[0.6875rem] leading-snug text-amber-900">
-          Langkah 2 · Lengkapi resep. Menu ini masih draf dan belum tampil untuk pelanggan sampai Anda menerbitkannya.
+          Menu ini masih draf dan belum tampil untuk pelanggan sampai resep disimpan dan menu diterbitkan.
         </p>
       )}
 
@@ -993,7 +1029,18 @@ function EditorResep({
         {sibuk ? "Menyimpan…" : "Simpan resep"}
       </button>
 
-      {draf && (
+      {!!resep?.baris.length && (
+        <button
+          type="button"
+          onClick={() => void hapusResep()}
+          disabled={sibuk || terbitkanSibuk}
+          className="mt-2 h-10 w-full rounded-[0.625rem] border border-red-300 px-3 text-[0.8125rem] font-bold text-red-800 disabled:opacity-50"
+        >
+          {sibuk ? "Menghapus…" : "Hapus seluruh resep"}
+        </button>
+      )}
+
+      {menuDraf && (
         <button
           type="button"
           onClick={async () => {
