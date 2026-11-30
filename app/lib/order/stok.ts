@@ -13,9 +13,9 @@
  *    unik `hpp_pesanan(item_id)`, jadi notifikasi pembayaran ganda tidak
  *    menggandakan pemakaian.
  *
- * 3. **Harga dikunci saat kejadian.** HPP memakai harga yang berlaku saat
- *    pesanan lunas, bukan harga hari ini. Laporan bulan lalu tidak boleh
- *    berubah karena supplier menaikkan harga.
+ * 3. **Costing dikunci saat kejadian.** HPP memakai harga, yield, Q-Factor,
+ *    dan kemasan yang berlaku saat pesanan lunas, bukan nilai hari ini.
+ *    Laporan historis tidak berubah karena biaya diperbarui.
  *
  * 4. **Gagal potong stok TIDAK membatalkan pembayaran.** Uang sudah
  *    diterima; menolak mencatatnya karena stok bermasalah akan membuat
@@ -26,6 +26,8 @@ import { db } from "./db";
 import type { Hasil } from "./data";
 import {
   hargaRataRataBaru,
+  hargaEfektif,
+  rincianHppMenu,
   kebutuhanBahan,
   marginKotor,
   nilaiOpname,
@@ -49,6 +51,7 @@ export type Bahan = {
   satuan: string;
   kategori: string;
   harga_satuan: number;
+  yield_persen: number;
   stok_minimum: number;
   aktif: boolean;
   catatan: string;
@@ -146,6 +149,7 @@ export async function buatBahan(masuk: {
   satuan: string;
   kategori?: string;
   harga_satuan: number;
+  yield_persen?: number;
   stok_minimum?: number;
   stok_awal?: number;
   oleh: string;
@@ -156,6 +160,10 @@ export async function buatBahan(masuk: {
   if (!satuan) return { ok: false, pesan: "Satuan wajib diisi (mis. gram, ml, pcs)." };
   if (!Number.isFinite(masuk.harga_satuan) || masuk.harga_satuan < 0) {
     return { ok: false, pesan: "Harga satuan tidak sah." };
+  }
+  const yieldPersen = masuk.yield_persen ?? 100;
+  if (!Number.isFinite(yieldPersen) || yieldPersen < 1 || yieldPersen > 100) {
+    return { ok: false, pesan: "Yield harus antara 1 dan 100 persen." };
   }
 
   /*
@@ -174,6 +182,7 @@ export async function buatBahan(masuk: {
       satuan,
       kategori: KATEGORI_BAHAN_VALID.has(masuk.kategori ?? "Lainnya") ? masuk.kategori ?? "Lainnya" : "Lainnya",
       harga_satuan: rp(masuk.harga_satuan),
+      yield_persen: yieldPersen,
       stok_minimum: Number(masuk.stok_minimum ?? 0) || 0,
     },
   });
@@ -207,7 +216,7 @@ export async function buatBahan(masuk: {
 
 export async function ubahBahan(
   id: number,
-  patch: Partial<Pick<Bahan, "nama" | "satuan" | "kategori" | "stok_minimum" | "aktif" | "catatan">>,
+  patch: Partial<Pick<Bahan, "nama" | "satuan" | "kategori" | "yield_persen" | "stok_minimum" | "aktif" | "catatan">>,
 ): Promise<Hasil<Bahan>> {
   /*
     `harga_satuan` SENGAJA tidak bisa diubah langsung.
@@ -224,6 +233,9 @@ export async function ubahBahan(
   if (!Object.keys(patch).length) return { ok: false, pesan: "Tidak ada yang diubah." };
   if (patch.kategori !== undefined && !KATEGORI_BAHAN_VALID.has(patch.kategori)) {
     return { ok: false, pesan: "Kategori bahan tidak dikenal." };
+  }
+  if (patch.yield_persen !== undefined && (!Number.isFinite(patch.yield_persen) || patch.yield_persen < 1 || patch.yield_persen > 100)) {
+    return { ok: false, pesan: "Yield harus antara 1 dan 100 persen." };
   }
   const r = await db<Bahan[]>("bahan", {
     method: "PATCH",
@@ -246,6 +258,7 @@ export type BarisResepTampil = {
   satuan: string;
   jumlah: number;
   harga_satuan: number;
+  harga_efektif: number;
   biaya: number;
   perkiraan: boolean;
 };
@@ -258,37 +271,61 @@ export type BarisResepTampil = {
  * karena memang belum diisi.
  */
 export async function resepMenu(menuId: number): Promise<
-  Hasil<{ baris: BarisResepTampil[]; hpp: number; lengkap: boolean; perkiraan: boolean }>
+  Hasil<{
+    baris: BarisResepTampil[];
+    hpp: number;
+    hpp_bahan: number;
+    q_factor_persen: number;
+    hpp_q_factor: number;
+    biaya_kemasan: number;
+    lengkap: boolean;
+    perkiraan: boolean;
+  }>
 > {
-  const [resepRes, bahanRes] = await Promise.all([
+  const [resepRes, bahanRes, menuRes] = await Promise.all([
     db<{ bahan_id: number; jumlah: number; perkiraan: boolean }[]>("resep_menu", {
       q: `select=bahan_id,jumlah,perkiraan&menu_id=eq.${menuId}`,
     }),
     db<Bahan[]>("bahan", { q: "select=*" }),
+    db<{ q_factor_persen: number; biaya_kemasan: number }[]>("menu", {
+      q: `select=q_factor_persen,biaya_kemasan&id=eq.${menuId}&limit=1`,
+    }),
   ]);
   if (!resepRes.ok) return { ok: false, pesan: resepRes.pesan };
   if (!bahanRes.ok) return { ok: false, pesan: bahanRes.pesan };
+  if (!menuRes.ok) return { ok: false, pesan: menuRes.pesan };
 
   const peta = new Map(bahanRes.data.map((b) => [b.id, b]));
   const baris: BarisResepTampil[] = resepRes.data.map((r) => {
     const b = peta.get(r.bahan_id);
+    const harga = b?.harga_satuan ?? 0;
+    const efektif = hargaEfektif(harga, b?.yield_persen ?? 100);
     return {
       bahan_id: r.bahan_id,
       nama: b?.nama ?? `Bahan #${r.bahan_id}`,
       satuan: b?.satuan ?? "",
       jumlah: Number(r.jumlah),
-      harga_satuan: b?.harga_satuan ?? 0,
-      biaya: rp(Number(r.jumlah) * (b?.harga_satuan ?? 0)),
+      harga_satuan: harga,
+      harga_efektif: efektif,
+      biaya: rp(Number(r.jumlah) * efektif),
       perkiraan: r.perkiraan,
     };
   });
 
+  const hppBahan = baris.reduce((n, b) => n + b.biaya, 0);
+  const qFactor = Number(menuRes.data[0]?.q_factor_persen ?? 0);
+  const biayaKemasan = Number(menuRes.data[0]?.biaya_kemasan ?? 0);
+  const rincian = rincianHppMenu(hppBahan, qFactor, biayaKemasan);
   const lengkap = baris.length > 0 && baris.every((b) => b.harga_satuan > 0);
   return {
     ok: true,
     data: {
       baris,
-      hpp: baris.reduce((n, b) => n + b.biaya, 0),
+      hpp: rincian.total,
+      hpp_bahan: rincian.hppBahan,
+      q_factor_persen: rincian.qFactorPersen,
+      hpp_q_factor: rincian.hppQFactor,
+      biaya_kemasan: rincian.biayaKemasan,
       lengkap,
       perkiraan: baris.some((b) => b.perkiraan),
     },
@@ -306,6 +343,7 @@ export async function resepMenu(menuId: number): Promise<
 export async function simpanResep(
   menuId: number,
   baris: { bahan_id: number; jumlah: number; perkiraan?: boolean }[],
+  qFactorPersen = 0,
 ): Promise<Hasil<{ jumlah: number }>> {
   const bersih = baris.filter((b) => Number(b.jumlah) > 0);
   const bahanDipakai = new Set<number>();
@@ -325,6 +363,9 @@ export async function simpanResep(
   if (bersih.length === 0) {
     return { ok: false, pesan: "Resep harus berisi minimal satu bahan; menu tanpa resep tidak bisa diterbitkan." };
   }
+  if (!Number.isFinite(qFactorPersen) || qFactorPersen < 0 || qFactorPersen > 100) {
+    return { ok: false, pesan: "Q-Factor harus antara 0 dan 100 persen." };
+  }
 
   // Satu RPC PostgreSQL mengganti seluruh resep dalam satu transaksi. Bila
   // insert melanggar FK/constraint, PostgreSQL membatalkan DELETE juga dan
@@ -339,6 +380,7 @@ export async function simpanResep(
         // Resep yang diketik manusia dianggap sudah diverifikasi.
         perkiraan: b.perkiraan ?? false,
       })),
+      p_q_factor_persen: qFactorPersen,
     },
   });
   if (!tulis.ok) return { ok: false, pesan: tulis.pesan };
@@ -368,6 +410,11 @@ export async function hppSemuaMenu(): Promise<
       nama: string;
       harga: number;
       hpp: number;
+      hpp_bahan: number;
+      hpp_q_factor: number;
+      q_factor_persen: number;
+      biaya_kemasan: number;
+      foodCostPersen: number | null;
       laba: number;
       persen: number | null;
       lengkap: boolean;
@@ -377,26 +424,26 @@ export async function hppSemuaMenu(): Promise<
   >
 > {
   const [menuRes, resepRes, bahanRes] = await Promise.all([
-    db<{ id: number; nama: string; harga: number }[]>("menu", {
-      q: "select=id,nama,harga&order=nama.asc",
+    db<{ id: number; nama: string; harga: number; q_factor_persen: number; biaya_kemasan: number }[]>("menu", {
+      q: "select=id,nama,harga,q_factor_persen,biaya_kemasan&order=nama.asc",
     }),
     db<{ menu_id: number; bahan_id: number; jumlah: number; perkiraan: boolean }[]>("resep_menu", {
       q: "select=menu_id,bahan_id,jumlah,perkiraan",
     }),
-    db<Bahan[]>("bahan", { q: "select=id,harga_satuan" }),
+    db<Bahan[]>("bahan", { q: "select=id,harga_satuan,yield_persen" }),
   ]);
   if (!menuRes.ok) return { ok: false, pesan: menuRes.pesan };
   if (!resepRes.ok) return { ok: false, pesan: resepRes.pesan };
   if (!bahanRes.ok) return { ok: false, pesan: bahanRes.pesan };
 
-  const harga = new Map(bahanRes.data.map((b) => [b.id, b.harga_satuan]));
+  const bahanPerId = new Map(bahanRes.data.map((b) => [b.id, b]));
   const perMenu = new Map<number, { biaya: number; kosong: boolean; perkiraan: boolean; n: number }>();
-
   for (const r of resepRes.data) {
     const k = perMenu.get(r.menu_id) ?? { biaya: 0, kosong: false, perkiraan: false, n: 0 };
-    const h = harga.get(r.bahan_id) ?? 0;
+    const bahan = bahanPerId.get(r.bahan_id);
+    const h = bahan?.harga_satuan ?? 0;
     if (h <= 0) k.kosong = true;
-    k.biaya += rp(Number(r.jumlah) * h);
+    k.biaya += rp(Number(r.jumlah) * hargaEfektif(h, bahan?.yield_persen ?? 100));
     k.n += 1;
     if (r.perkiraan) k.perkiraan = true;
     perMenu.set(r.menu_id, k);
@@ -406,17 +453,21 @@ export async function hppSemuaMenu(): Promise<
     ok: true,
     data: menuRes.data.map((m) => {
       const k = perMenu.get(m.id);
-      const hpp = k?.biaya ?? 0;
+      const rincian = rincianHppMenu(k?.biaya ?? 0, m.q_factor_persen ?? 0, m.biaya_kemasan ?? 0);
+      const hpp = rincian.total;
       const { laba, persen } = marginKotor(m.harga, hpp);
       return {
         menu_id: m.id,
         nama: m.nama,
         harga: m.harga,
         hpp,
+        hpp_bahan: rincian.hppBahan,
+        hpp_q_factor: rincian.hppQFactor,
+        q_factor_persen: rincian.qFactorPersen,
+        biaya_kemasan: rincian.biayaKemasan,
+        foodCostPersen: m.harga > 0 ? rp(hpp / m.harga * 1000) / 10 : null,
         laba,
         persen,
-        // Menu tanpa resep BUKAN "lengkap dengan HPP 0" — tanpaResep jelas
-        // belum bisa dihitung dan harus tampil berbeda.
         lengkap: !!k && k.n > 0 && !k.kosong,
         perkiraan: k?.perkiraan ?? false,
         jumlah_bahan: k?.n ?? 0,
@@ -866,9 +917,11 @@ export async function potongStokPesanan(
           q: `select=menu_id,bahan_id,jumlah&menu_id=in.(${menuIds.join(",")})`,
         })
       : Promise.resolve({ ok: true as const, data: [] }),
-    db<Bahan[]>("bahan", { q: "select=id,nama,harga_satuan" }),
+    db<Bahan[]>("bahan", { q: "select=id,nama,harga_satuan,yield_persen" }),
     menuIds.length
-      ? db<{ id: number; nama: string }[]>("menu", { q: `select=id,nama&id=in.(${menuIds.join(",")})` })
+      ? db<{ id: number; nama: string; q_factor_persen: number; biaya_kemasan: number }[]>("menu", {
+          q: `select=id,nama,q_factor_persen,biaya_kemasan&id=in.(${menuIds.join(",")})`,
+        })
       : Promise.resolve({ ok: true as const, data: [] }),
   ]);
   if (!resepRes.ok) return { ok: false, pesan: resepRes.pesan };
@@ -882,34 +935,61 @@ export async function potongStokPesanan(
     resepPerMenu.set(r.menu_id, arr);
   }
   const hargaPerBahan = new Map(bahanRes.data.map((b) => [b.id, b.harga_satuan]));
+  const yieldPerBahan = new Map(bahanRes.data.map((b) => [b.id, b.yield_persen ?? 100]));
   const namaBahan = new Map(bahanRes.data.map((b) => [b.id, b.nama]));
   const namaMenu = new Map(menuRes.data.map((m) => [m.id, m.nama]));
+  const menuPerId = new Map(menuRes.data.map((m) => [m.id, m]));
 
   const baris: BarisPesanan[] = itemRes.data.map((i) => ({ menu_id: i.menu_id, jumlah: i.jumlah }));
-  const kebutuhan = kebutuhanBahan(baris, resepPerMenu, hargaPerBahan);
+  const kebutuhan = kebutuhanBahan(baris, resepPerMenu, hargaPerBahan, yieldPerBahan);
 
   // 1. HPP per baris pesanan.
   //
-  // Dihitung dari kebutuhan SELURUH pesanan lalu dibagi per item sesuai
-  // porsinya. Menghitung per item satu per satu akan membulatkan setiap
-  // baris dan membuat jumlahnya tidak sama dengan total di buku besar.
+  // HPP bahan per porsi memakai jumlah resep dan harga berjalan yang
+  // dikunci di bawah. Jumlah gerakan stok dihitung terpisah dalam satuan
+  // bahan mentah; keduanya tetap bernilai sama setelah yield diterapkan.
   const hppPesanan: Record<string, unknown>[] = [];
   for (const i of itemRes.data) {
     if (i.menu_id == null) continue;
     const resep = resepPerMenu.get(i.menu_id) ?? [];
-    const pakaiItem = resep.map((r) => ({
+    const rincianBahan = resep.map((r) => {
+      const hargaBeli = hargaPerBahan.get(r.bahan_id) ?? 0;
+      const yieldPersen = yieldPerBahan.get(r.bahan_id) ?? 100;
+      const hargaEfektifBahan = hargaEfektif(hargaBeli, yieldPersen);
+      return {
+        bahan_id: r.bahan_id,
+        nama: namaBahan.get(r.bahan_id) ?? `Bahan #${r.bahan_id}`,
+        takaran_siappakai_per_porsi: r.jumlah,
+        yield_persen: yieldPersen,
+        harga_beli_satuan: hargaBeli,
+        harga_efektif_satuan: hargaEfektifBahan,
+        biaya_per_porsi: rp(r.jumlah * hargaEfektifBahan),
+      };
+    });
+    const pakaiItem = rincianBahan.map((r) => ({
       bahan_id: r.bahan_id,
-      jumlah: r.jumlah,
-      harga_satuan: hargaPerBahan.get(r.bahan_id) ?? 0,
+      jumlah: r.takaran_siappakai_per_porsi,
+      harga_satuan: r.harga_efektif_satuan,
     }));
-    const hppSatuan = totalHpp(pakaiItem);
+    const hppBahan = totalHpp(pakaiItem);
+    const menu = menuPerId.get(i.menu_id);
+    const rincian = rincianHppMenu(
+      hppBahan,
+      menu?.q_factor_persen ?? 0,
+      menu?.biaya_kemasan ?? 0,
+    );
     hppPesanan.push({
       pesanan_id: pesananId,
       item_id: i.id,
       menu_id: i.menu_id,
       jumlah: i.jumlah,
-      hpp_satuan: hppSatuan,
-      hpp_total: hppSatuan * i.jumlah,
+      hpp_bahan_satuan: rincian.hppBahan,
+      q_factor_persen: rincian.qFactorPersen,
+      hpp_q_factor_satuan: rincian.hppQFactor,
+      biaya_kemasan_satuan: rincian.biayaKemasan,
+      rincian_bahan: rincianBahan,
+      hpp_satuan: rincian.total,
+      hpp_total: rincian.total * i.jumlah,
       lengkap: resep.length > 0 && pakaiItem.every((p) => p.harga_satuan > 0),
     });
   }

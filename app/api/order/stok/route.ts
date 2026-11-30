@@ -117,7 +117,14 @@ export async function GET(req: Request) {
         const r = await hppSemuaMenu();
         if (!r.ok) return galat(r.pesan);
         return NextResponse.json({
-          menu: r.data.map((m) => ({ id: m.menu_id, nama: m.nama, harga: m.harga, hpp: m.hpp })),
+          menu: r.data.map((m) => ({
+            id: m.menu_id,
+            nama: m.nama,
+            harga: m.harga,
+            hpp: m.hpp,
+            biaya_kemasan: m.biaya_kemasan,
+            q_factor_persen: m.q_factor_persen,
+          })),
         });
       }
       default:
@@ -155,6 +162,7 @@ export async function POST(req: Request) {
           satuan: String(b.satuan ?? ""),
           kategori: String(b.kategori ?? "Lainnya"),
           harga_satuan: Number(b.harga_satuan ?? 0),
+          yield_persen: b.yield_persen === undefined ? 100 : Number(b.yield_persen),
           stok_minimum: Number(b.stok_minimum ?? 0),
           stok_awal: Number(b.stok_awal ?? 0),
           oleh,
@@ -165,7 +173,7 @@ export async function POST(req: Request) {
         const id = Number(b.id);
         if (!Number.isFinite(id)) return salah("id bahan wajib diisi.");
         const patch: Record<string, unknown> = {};
-        for (const k of ["nama", "satuan", "kategori", "stok_minimum", "aktif", "catatan"] as const) {
+        for (const k of ["nama", "satuan", "kategori", "yield_persen", "stok_minimum", "aktif", "catatan"] as const) {
           if (b[k] !== undefined) patch[k] = b[k];
         }
         const r = await ubahBahan(id, patch);
@@ -185,6 +193,7 @@ export async function POST(req: Request) {
               perkiraan: o.perkiraan === undefined ? false : Boolean(o.perkiraan),
             };
           }),
+          b.q_factor_persen === undefined ? 0 : Number(b.q_factor_persen),
         );
         return jawab(r);
       }

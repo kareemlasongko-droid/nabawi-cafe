@@ -26,6 +26,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { rupiah } from "@/app/lib/order/tipe";
+import { hargaEfektif, rincianHppMenu, hppDenganTambahan, TAMBAHAN_HPP_PERSEN } from "@/app/lib/order/hpp";
 
 // ── Tipe respons API (bentuk persis yang dikirim /api/order/stok) ──────
 type Bahan = {
@@ -34,6 +35,7 @@ type Bahan = {
   satuan: string;
   kategori: string;
   harga_satuan: number;
+  yield_persen: number;
   stok_minimum: number;
   aktif: boolean;
   catatan: string;
@@ -53,6 +55,10 @@ type Resep = {
     perkiraan: boolean;
   }[];
   hpp: number;
+  hpp_bahan: number;
+  q_factor_persen: number;
+  hpp_q_factor: number;
+  biaya_kemasan: number;
   lengkap: boolean;
   perkiraan: boolean;
 };
@@ -62,6 +68,11 @@ type HppMenu = {
   nama: string;
   harga: number;
   hpp: number;
+  hpp_bahan: number;
+  hpp_q_factor: number;
+  biaya_kemasan: number;
+  q_factor_persen: number;
+  foodCostPersen: number | null;
   laba: number;
   persen: number | null;
   lengkap: boolean;
@@ -426,7 +437,10 @@ function BagianBahan() {
                     </span>
                   </div>
                   <p className="mt-0.5 text-[0.6875rem] text-tinta-500">
-                    {fmt(b.stok)} {b.satuan} · {rupiah(b.harga_satuan)}/{b.satuan} · min {fmt(b.stok_minimum)}
+                    Stok {fmt(b.stok)} {b.satuan} · beli {rupiah(b.harga_satuan)}/{b.satuan} · min {fmt(b.stok_minimum)}
+                  </p>
+                  <p className="mt-0.5 text-[0.625rem] text-tinta-500">
+                    Efektif {rupiah(hargaEfektif(b.harga_satuan, b.yield_persen))}/{b.satuan} siap pakai
                   </p>
                   <label className="mt-1 inline-flex items-center gap-1.5 text-[0.625rem] text-tinta-500">
                     Kategori
@@ -440,6 +454,7 @@ function BagianBahan() {
                       {KATEGORI_BAHAN.map((pilihan) => <option key={pilihan} value={pilihan}>{pilihan}</option>)}
                     </select>
                   </label>
+                  <YieldKecil bahan={b} onSelesai={muat} />
                 </div>
                 <OpnameKecil bahan={b} onSelesai={muat} onSibuk={setSibuk} sibuk={sibuk} />
               </li>
@@ -461,7 +476,7 @@ function FormBahan({
   const [nama, setNama] = useState("");
   const [satuan, setSatuan] = useState("gram");
   const [kategori, setKategori] = useState<string>("Lainnya");
-  const [harga, setHarga] = useState("");
+  const [yieldPersen, setYieldPersen] = useState("100");
   const [minimum, setMinimum] = useState("");
   const [awal, setAwal] = useState("");
   const [sibuk, setSibuk] = useState(false);
@@ -482,7 +497,9 @@ function FormBahan({
           nama,
           satuan,
           kategori,
-          harga_satuan: Number(harga) || 0,
+          // Harga berjalan hanya bersumber dari buku pembelian supplier.
+          harga_satuan: 0,
+          yield_persen: Number(yieldPersen),
           stok_minimum: Number(minimum) || 0,
           stok_awal: Number(awal) || 0,
           oleh: "admin",
@@ -516,13 +533,13 @@ function FormBahan({
             {KATEGORI_BAHAN.map((pilihan) => <option key={pilihan} value={pilihan}>{pilihan}</option>)}
           </select>
         </label>
-        <Isian label="Harga / satuan" nilai={harga} ubah={setHarga} tempat="120" angka />
+        <Isian label="Yield siap pakai (%)" nilai={yieldPersen} ubah={setYieldPersen} tempat="100" angka />
         <Isian label="Stok minimum" nilai={minimum} ubah={setMinimum} tempat="500" angka />
         <Isian label="Stok awal" nilai={awal} ubah={setAwal} tempat="1000" angka />
       </div>
       <p className="mt-2 text-[0.625rem] leading-snug text-tinta-500">
-        Harga per <strong>satu satuan</strong> (per gram, bukan per kilo). Harga ini hanya titik
-        awal — setelah itu harga berubah sendiri mengikuti rata-rata pembelian.
+        Harga berjalan hanya diisi dari buku pembelian supplier. Yield 1–100% menghitung porsi siap
+        pakai; contoh Yield 80% membuat biaya efektif 1,25× harga beli.
       </p>
       <button
         type="button"
@@ -532,6 +549,70 @@ function FormBahan({
       >
         {sibuk ? "Menyimpan…" : "Simpan bahan"}
       </button>
+    </div>
+  );
+}
+
+/** Yield bahan siap pakai dapat disunting; harga pembelian tetap bersumber dari buku beli. */
+function YieldKecil({ bahan, onSelesai }: { bahan: Bahan; onSelesai: () => void }) {
+  const [nilai, setNilai] = useState(String(bahan.yield_persen ?? 100));
+  const [sibuk, setSibuk] = useState(false);
+  const [pesan, setPesan] = useState("");
+
+  useEffect(() => setNilai(String(bahan.yield_persen ?? 100)), [bahan.id, bahan.yield_persen]);
+
+  const simpan = async () => {
+    const yieldPersen = Number(nilai);
+    if (!Number.isFinite(yieldPersen) || yieldPersen < 1 || yieldPersen > 100) {
+      setPesan("Yield harus 1–100%.");
+      return;
+    }
+    setSibuk(true);
+    setPesan("");
+    try {
+      const r = await fetch("/api/order/stok", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ aksi: "ubah_bahan", id: bahan.id, yield_persen: yieldPersen }),
+      });
+      const j = await r.json();
+      if (!r.ok) {
+        setPesan(j.pesan ?? "Yield gagal diperbarui.");
+        return;
+      }
+      setPesan("Yield tersimpan.");
+      onSelesai();
+    } catch {
+      setPesan("Koneksi terputus.");
+    } finally {
+      setSibuk(false);
+    }
+  };
+
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[0.625rem] text-tinta-500">
+      <label className="inline-flex items-center gap-1">
+        Yield %
+        <input
+          type="number"
+          min={1}
+          max={100}
+          step="0.1"
+          value={nilai}
+          onChange={(e) => setNilai(e.target.value)}
+          aria-label={`Yield siap pakai ${bahan.nama} dalam persen`}
+          className="h-7 w-16 rounded border border-bersih-200 px-1.5 text-right text-[0.6875rem] text-tinta-900"
+        />
+      </label>
+      <button
+        type="button"
+        onClick={() => void simpan()}
+        disabled={sibuk || Number(nilai) === (bahan.yield_persen ?? 100)}
+        className="h-7 rounded border border-bersih-200 px-2 font-bold text-tinta-700 disabled:opacity-40"
+      >
+        {sibuk ? "Menyimpan…" : "Simpan yield"}
+      </button>
+      {pesan && <span role="status">{pesan}</span>}
     </div>
   );
 }
@@ -649,7 +730,7 @@ function BagianResep({
   menuIdAwal?: number | null;
   onTerbitkan?: (id: number) => Promise<boolean>;
 }) {
-  const [menu, setMenu] = useState<{ id: number; nama: string; harga: number; hpp: number }[] | null>(
+  const [menu, setMenu] = useState<{ id: number; nama: string; harga: number; hpp: number; biaya_kemasan: number; q_factor_persen: number }[] | null>(
     null,
   );
   const [bahan, setBahan] = useState<Bahan[]>([]);
@@ -761,7 +842,7 @@ function EditorResep({
   draf = false,
   onTerbitkan,
 }: {
-  menu: { id: number; nama: string; harga: number; hpp: number };
+  menu: { id: number; nama: string; harga: number; hpp: number; biaya_kemasan: number; q_factor_persen: number };
   bahan: Bahan[];
   onSelesai: () => void;
   draf?: boolean;
@@ -769,6 +850,7 @@ function EditorResep({
 }) {
   const [resep, setResep] = useState<Resep | null>(null);
   const [baris, setBaris] = useState<{ bahan_id: number; jumlah: string }[]>([]);
+  const [qFactor, setQFactor] = useState("0");
   const [pesan, setPesan] = useState("");
   const [sibuk, setSibuk] = useState(false);
   const [kotor, setKotor] = useState(false);
@@ -786,11 +868,12 @@ function EditorResep({
       }
       setResep(j);
       setBaris(j.baris.map((b: { bahan_id: number; jumlah: number }) => ({ bahan_id: b.bahan_id, jumlah: String(b.jumlah) })));
+      setQFactor(String(j.q_factor_persen ?? menu.q_factor_persen ?? 0));
       setKotor(false);
     } catch {
       setPesan("Koneksi terputus.");
     }
-  }, [menu.id]);
+  }, [menu.id, menu.q_factor_persen]);
 
   useEffect(() => {
     muat();
@@ -806,23 +889,29 @@ function EditorResep({
     dan melihat akibatnya pada margin sebelum menyimpan.
   */
   const hppDraf = useMemo(() => {
-    let total = 0;
+    let hppBahan = 0;
     let adaKosong = false;
     for (const b of baris) {
       const bh = bahan.find((x) => x.id === b.bahan_id);
       const jml = Number(b.jumlah);
       if (!bh || !Number.isFinite(jml) || jml <= 0) continue;
       if (bh.harga_satuan <= 0) adaKosong = true;
-      total += Math.round(jml * bh.harga_satuan);
+      hppBahan += Math.round(jml * hargaEfektif(bh.harga_satuan, bh.yield_persen ?? 100));
     }
-    return { total, adaKosong };
-  }, [baris, bahan]);
+    const rincian = rincianHppMenu(hppBahan, Number(qFactor), menu.biaya_kemasan ?? 0);
+    return { ...rincian, adaKosong };
+  }, [baris, bahan, qFactor, menu.biaya_kemasan]);
 
   const simpan = async () => {
     if (sibuk) return;
     const barisTerisi = baris.filter((b) => b.jumlah.trim() !== "");
     if (barisTerisi.length === 0) {
       setPesan("Resep harus berisi minimal satu bahan dengan takaran.");
+      return;
+    }
+    const qFactorPersen = Number(qFactor);
+    if (!Number.isFinite(qFactorPersen) || qFactorPersen < 0 || qFactorPersen > 100) {
+      setPesan("Q-Factor harus antara 0 dan 100 persen.");
       return;
     }
     const bahanTerpilih = new Set<number>();
@@ -847,6 +936,7 @@ function EditorResep({
         body: JSON.stringify({
           aksi: "resep",
           menu_id: menu.id,
+          q_factor_persen: qFactorPersen,
           // `perkiraan: false` — resep yang diketik manusia di layar ini
           // dianggap sudah diverifikasi. Hanya resep yang diisi sistem
           // (seed) yang ditandai perkiraan.
@@ -902,6 +992,7 @@ function EditorResep({
   };
 
   const margin = menu.harga > 0 ? Math.round(((menu.harga - hppDraf.total) / menu.harga) * 1000) / 10 : null;
+  const foodCost = menu.harga > 0 ? Math.round((hppDraf.total / menu.harga) * 1000) / 10 : null;
 
   return (
     <div className="rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-3">
@@ -930,7 +1021,7 @@ function EditorResep({
       <div className="mt-2 grid gap-1.5">
         {baris.map((b, i) => {
           const bh = bahan.find((x) => x.id === b.bahan_id);
-          const biaya = Math.round((Number(b.jumlah) || 0) * (bh?.harga_satuan ?? 0));
+          const biaya = Math.round((Number(b.jumlah) || 0) * hargaEfektif(bh?.harga_satuan ?? 0, bh?.yield_persen ?? 100));
           return (
             <div key={i} className="flex items-center gap-1.5">
               <select
@@ -996,13 +1087,34 @@ function EditorResep({
         + Bahan
       </button>
 
-      <div className="mt-2 flex items-baseline justify-between border-t border-bersih-200 pt-2">
-        <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
-          HPP / porsi
-        </span>
-        <span className="text-[0.9375rem] font-extrabold tabular-nums text-tinta-900">
-          {rupiah(hppDraf.total)}
-        </span>
+      <label className="mt-2 flex items-center justify-between gap-3 border-t border-bersih-200 pt-2 text-[0.6875rem] font-bold text-tinta-700">
+        <span>Q-Factor resep (%)</span>
+        <input
+          type="number"
+          min={0}
+          max={100}
+          step="0.1"
+          value={qFactor}
+          onChange={(e) => { setQFactor(e.target.value); setKotor(true); }}
+          aria-label={`Q-Factor resep ${menu.nama} dalam persen`}
+          className="h-9 w-24 rounded border border-bersih-200 px-2 text-right text-[0.8125rem]"
+        />
+      </label>
+      <p className="text-[0.625rem] leading-snug text-tinta-500">
+        Cadangan biaya kecil yang belum tercatat di bahan; default 0%. Yield sudah menangani susut bahan.
+      </p>
+
+      <div className="mt-1 grid gap-0.5 rounded bg-bersih-50 p-2 text-[0.6875rem]">
+        <div className="flex justify-between"><span>Subtotal bahan siap pakai</span><span>{rupiah(hppDraf.hppBahan)}</span></div>
+        <div className="flex justify-between"><span>Q-Factor ({qFactor || 0}%)</span><span>{rupiah(hppDraf.hppQFactor)}</span></div>
+        <div className="flex justify-between"><span>Kemasan / porsi</span><span>{rupiah(hppDraf.biayaKemasan)}</span></div>
+        <div className="flex justify-between border-t border-bersih-200 pt-1 font-extrabold">
+          <span>Total HPP / porsi</span><span>{rupiah(hppDraf.total)}</span>
+        </div>
+        <div className="flex justify-between text-tinta-500">
+          <span>HPP +{TAMBAHAN_HPP_PERSEN}% (estimasi biaya)</span>
+          <span>{rupiah(hppDenganTambahan(hppDraf.total))}</span>
+        </div>
       </div>
 
       {hppDraf.adaKosong && (
@@ -1012,9 +1124,9 @@ function EditorResep({
         </p>
       )}
 
-      {margin !== null && (
+      {margin !== null && foodCost !== null && (
         <p className="mt-0.5 text-[0.625rem] text-tinta-500">
-          Laba kotor {rupiah(menu.harga - hppDraf.total)} · margin {margin}%
+          Laba kotor {rupiah(menu.harga - hppDraf.total)} · Food Cost {foodCost}% · Gross Margin {margin}%
         </p>
       )}
 
@@ -1465,8 +1577,8 @@ function BagianHpp() {
         {/* Label tegas: hanya BAHAN. Menyebutnya "laba" akan membuat
             pemilik mengira tenaga kerja & sewa sudah terhitung. */}
         <p className="mb-1.5 text-[0.625rem] leading-snug text-tinta-500">
-          HPP di sini <strong>hanya biaya bahan</strong> — belum termasuk tenaga kerja, listrik,
-          sewa, atau penyusutan. Angkanya laba kotor, bukan laba bersih.
+          HPP mencakup bahan siap pakai, Q-Factor dan kemasan — belum termasuk tenaga kerja,
+          listrik, sewa, atau penyusutan. Angkanya laba kotor, bukan laba bersih.
         </p>
         <ul className="divide-y divide-bersih-200 overflow-hidden rounded-[0.875rem] border border-bersih-200 bg-bersih-0">
           {(harian ?? []).map((h) => (
@@ -1582,17 +1694,18 @@ function BagianHpp() {
                         {rupiah(m.harga)}
                       </span>
                     </span>
-                    <span className="flex flex-col">
+                    <span className="flex min-w-0 flex-1 flex-col">
                       <span className="text-[0.5625rem] font-bold uppercase tracking-wider text-tinta-500">
-                        Margin
+                        Food Cost · Margin
                       </span>
                       <span
                         className={[
-                          "text-[0.8125rem] font-bold tabular-nums",
+                          "text-[0.75rem] font-bold tabular-nums",
                           (m.persen ?? 0) < 0 ? "text-sela-800" : "text-forest-700",
                         ].join(" ")}
                       >
-                        {m.persen === null ? "—" : `${m.persen}%`}
+                        {m.foodCostPersen === null ? "—" : `${m.foodCostPersen}%`}
+                        {m.persen === null ? " · —" : ` · ${m.persen}%`}
                         {!m.lengkap && <span title="ada bahan tanpa harga">*</span>}
                       </span>
                     </span>
@@ -1607,11 +1720,12 @@ function BagianHpp() {
                   </span>
                   <span
                     className={[
-                      "hidden w-12 shrink-0 text-right text-[0.75rem] font-bold tabular-nums sm:block",
+                      "hidden w-28 shrink-0 text-right text-[0.6875rem] font-bold tabular-nums sm:block",
                       (m.persen ?? 0) < 0 ? "text-sela-800" : "text-forest-700",
                     ].join(" ")}
                   >
-                    {m.persen === null ? "—" : `${m.persen}%`}
+                    {m.foodCostPersen === null ? "—" : `FC ${m.foodCostPersen}%`}
+                    {m.persen === null ? " · GM —" : ` · GM ${m.persen}%`}
                     {!m.lengkap && <span title="ada bahan tanpa harga">*</span>}
                   </span>
                 </>

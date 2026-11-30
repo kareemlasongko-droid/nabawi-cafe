@@ -42,6 +42,20 @@ export function rapikanMenu(b: unknown, untukBaru: boolean): HasilRapikan {
   }
   if (typeof x.tersedia === "boolean") hasil.tersedia = x.tersedia;
   if (typeof x.draf === "boolean") hasil.draf = x.draf;
+  if (x.biaya_kemasan !== undefined) {
+    const biayaKemasan = Math.round(Number(x.biaya_kemasan));
+    if (!Number.isFinite(biayaKemasan) || biayaKemasan < 0) {
+      return { ok: false, pesan: "Biaya kemasan harus angka dan tidak boleh negatif." };
+    }
+    hasil.biaya_kemasan = biayaKemasan;
+  }
+  if (x.q_factor_persen !== undefined) {
+    const qFactor = Number(x.q_factor_persen);
+    if (!Number.isFinite(qFactor) || qFactor < 0 || qFactor > 100) {
+      return { ok: false, pesan: "Q-Factor harus antara 0 dan 100 persen." };
+    }
+    hasil.q_factor_persen = qFactor;
+  }
 
   /*
     Rekomendasi. Hanya boolean yang diterima.

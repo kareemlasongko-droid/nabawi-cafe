@@ -22,6 +22,8 @@
  */
 import {
   hargaRataRataBaru,
+  hargaEfektif,
+  rincianHppMenu,
   kebutuhanBahan,
   totalHpp,
   nilaiPakai,
@@ -77,6 +79,11 @@ cek(
   "stok 0 → harga mengikuti pembelian terakhir",
   hargaRataRataBaru(0, 999, 500, 250) === 250,
   String(hargaRataRataBaru(0, 999, 500, 250)),
+);
+cek(
+  "stok pembuka tanpa harga → pembelian pertama menjadi harga berjalan",
+  hargaRataRataBaru(500, 0, 500, 250) === 250,
+  String(hargaRataRataBaru(500, 0, 500, 250)),
 );
 
 /*
@@ -170,6 +177,14 @@ cek(
   kecil.pakai[0]?.jumlah === 0.333,
   String(kecil.pakai[0]?.jumlah),
 );
+const stokYield = kebutuhanBahan(
+  [{ menu_id: 10, jumlah: 1 }],
+  new Map([[10, [{ bahan_id: 7, jumlah: 100 }]]]),
+  new Map([[7, 16]]),
+  new Map([[7, 80]]),
+);
+cek("stok keluar disesuaikan yield 80% (100 EP → 125 AP)", stokYield.pakai[0]?.jumlah === 125, String(stokYield.pakai[0]?.jumlah));
+cek("nilai stok mentah setara biaya bahan efektif", nilaiPakai(stokYield.pakai[0]) === 2000);
 
 // ═══ Nilai & total HPP ═════════════════════════════════════════════════
 console.log("\n── Nilai HPP ──");
@@ -186,6 +201,12 @@ cek("tanpa bahan → total 0", totalHpp([]) === 0);
 cek("tambahan HPP default 10%", TAMBAHAN_HPP_PERSEN === 10);
 cek("HPP + 10% dihitung dari biaya bahan", hppDenganTambahan(10000) === 11000);
 cek("HPP + 10% dibulatkan ke rupiah", hppDenganTambahan(12345) === 13580);
+cek("yield 100% mempertahankan harga beli", hargaEfektif(120, 100) === 120);
+cek("yield 80% menaikkan biaya per unit siap pakai", hargaEfektif(120, 80) === 150);
+cek("yield legacy tidak sah fallback ke 100%", hargaEfektif(120, 0) === 120);
+const rincianMenu = rincianHppMenu(2000, 5, 1000);
+cek("Q-Factor 5% dan kemasan masuk total HPP", rincianMenu.total === 3100, String(rincianMenu.total));
+cek("default fallback Q-Factor 0 dan kemasan 0", rincianHppMenu(2000).total === 2000);
 
 /*
   Total dijumlah dari NILAI PER BARIS yang sudah dibulatkan, bukan dari
