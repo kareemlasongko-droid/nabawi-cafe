@@ -91,9 +91,9 @@ async function main() {
     360px menyisakan <290px untuk kartu antrean.
   */
   cek(
-    "kasir: rail 72px sampai konten cukup lebar, sidebar melebar di desktop",
-    navKasir.includes("w-[4.5rem]") && navKasir.includes("lg:w-[14.5rem]"),
-    "72px < 1024px, 232px ≥ 1024px",
+    "kasir: rail 72px di ponsel, sidebar dapat dibuka di tablet dan desktop",
+    navKasir.includes("w-[4.5rem]") && navKasir.includes("md:w-[14.5rem]"),
+    "72px < 768px, 232px ≥ 768px; tombol show/hide tersedia di semua lebar",
   );
 
   cek("kasir: sidebar tidak ikut tercetak", navKasir.includes("print:hidden"));
@@ -142,7 +142,7 @@ async function main() {
   const navAdmin = bukaAdmin === -1 ? "" : adminHtml.slice(bukaAdmin, adminHtml.indexOf("</nav>", bukaAdmin) + 6);
   cek("admin: sidebar berlabel untuk pembaca layar", /aria-label="Navigasi Admin"/i.test(navAdmin));
   cek("admin: sidebar menempel setinggi layar", navAdmin.includes("sticky") && navAdmin.includes("h-dvh"));
-  cek("admin: rail sampai 1024px, lalu sidebar responsif", navAdmin.includes("w-[4.5rem]") && navAdmin.includes("lg:w-[14.5rem]"));
+  cek("admin: sidebar dapat dibuka dan disembunyikan di semua lebar", navAdmin.includes("w-[4.5rem]") && navAdmin.includes("md:w-[14.5rem]") && navAdmin.includes("ml-auto grid size-9") && navAdmin.includes("aria-controls"));
   cek("admin: sidebar tidak ikut tercetak", navAdmin.includes("print:hidden"));
   cek("admin: navigasi bukan nav bawah", !/fixed[^"]{0,60}inset-x-0[^"]{0,40}bottom-0/.test(navAdmin));
   const hilangAdmin = TAB_ADMIN.filter((tujuan) => !navAdmin.includes(">" + tujuan + "<"));
