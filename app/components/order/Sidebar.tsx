@@ -5,11 +5,11 @@
  *
  * ── TIGA BENTUK, SATU KOMPONEN ────────────────────────────────────────
  *
- *   < 1024px  RAIL 72px, hanya ikon + lencana. Menyisakan ruang konten
- *             yang cukup pada ponsel dan tablet saat sidebar aktif.
+ *   < 768px   RAIL 72px, hanya ikon + lencana. Tombol show/hide tetap
+ *             tersedia; logo disembunyikan saat terbuka agar tombol muat.
  *
- *   ≥ 1024px  SIDEBAR 232px dengan label. Pada lebar ini konten admin
- *             tetap punya ruang untuk grid dan form tanpa terpotong.
+ *   ≥ 768px   SIDEBAR 232px dengan label dan tombol show/hide. Tablet
+ *             punya ruang untuk label dan area konten yang lebih lebar.
  *
  *   ≥ 1280px  SIDEBAR 256px, area sentuh lebih lega.
  *
@@ -93,7 +93,7 @@ export function Sidebar({
           Lebar bertingkat. `w-[4.5rem]` = 72px: cukup untuk ikon 24px,
           lencana, dan area sentuh 56px tanpa label terpotong.
         */
-        terbuka ? "w-[4.5rem] lg:w-[14.5rem] xl:w-64" : "w-[4.5rem]",
+        terbuka ? "w-[4.5rem] md:w-[14.5rem] xl:w-64" : "w-[4.5rem]",
         "print:hidden",
       ].join(" ")}
     >
@@ -111,21 +111,21 @@ export function Sidebar({
         untuk satu kafe membuat staf ragu apakah mereka masih di sistem
         yang sama. Identitas harus persis sama di mana pun ia muncul.
       */}
-      <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-cream-50/10 px-3 lg:px-4">
+      <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-cream-50/10 px-3 md:px-4">
         {/*
           ── LOGO DAN TOMBOL LIPAT ──────────────────────────────────────
 
-          Saat sidebar dilipat, logo disembunyikan agar tombol tetap muat
-          di rel 72px. Ikon sidebar tetap tampil di kedua keadaan; panah
-          hanya berubah arah sesuai aksi berikutnya.
-
-          Saat terbuka, tombol berada di ujung kanan seperti biasa.
+          Di rel 72px, tombol show/hide tetap mudah dijangkau: logo hanya
+          ditampilkan mulai md agar tombol muat saat layar sempit. Pada layar
+          lebih lebar, logo, nama portal, dan tombol tampil bersama.
         */}
-        {terbuka || !onToggle ? (
-          <LogoNabawi tema="gelap" ukuran={32} hanyaLogo label="Nabawi Cafe" />
-        ) : null}
+        {(terbuka || !onToggle) && (
+          <div className={onToggle ? "hidden md:block" : "block"}>
+            <LogoNabawi tema="gelap" ukuran={32} hanyaLogo label="Nabawi Cafe" />
+          </div>
+        )}
         {terbuka && (
-          <div className="hidden min-w-0 flex-1 lg:block">
+          <div className="hidden min-w-0 flex-1 md:block">
             <p className="truncate text-[0.6875rem] font-medium uppercase tracking-[0.14em] text-cream-50/60">
               Nabawi Cafe
             </p>
@@ -149,9 +149,8 @@ export function Sidebar({
           kanan = buka. Tombol yang hanya berputar 180° terbaca sebagai
           hiasan.
 
-          Tombol lipat pada keadaan terbuka baru tampil mulai 1024px.
-          Di bawah lebar itu sidebar otomatis tetap berupa rel 72px agar
-          area konten admin tidak terdesak dan terpotong.
+          Tombol show/hide tersedia di semua lebar. Di bawah 768px sidebar
+          memakai rel 72px; mulai 768px, label dan nama portal ditampilkan.
 
           `aria-expanded` + `aria-controls` tetap ada — ikon tanpa teks
           tidak memberi tahu pembaca layar apakah sidebar sedang terbuka.
@@ -171,7 +170,7 @@ export function Sidebar({
               */
               "relative shrink-0 text-cream-50/60 transition hover:text-cream-50",
               terbuka
-                ? "ml-auto hidden size-9 place-items-center rounded-[0.5rem] hover:bg-cream-50/10 lg:grid"
+                ? "ml-auto grid size-9 place-items-center rounded-[0.5rem] hover:bg-cream-50/10"
                 : "grid size-10 place-items-center rounded-[0.625rem] bg-cream-50/10 ring-1 ring-inset ring-cream-50/15 hover:bg-cream-50/20",
             ].join(" ")}
           >
@@ -200,7 +199,7 @@ export function Sidebar({
       </div>
 
       {/* ── Tujuan ── */}
-      <ul className="flex-1 space-y-1 overflow-y-auto p-2 lg:p-3">
+      <ul className="flex-1 space-y-1 overflow-y-auto p-2 md:p-3">
         {item.map(({ kunci, label, href, Ikon, lencana = 0, warna = "netral" }) => {
           const ini = kunci === aktif;
           return (
@@ -208,7 +207,7 @@ export function Sidebar({
               {(() => {
                 const kelas = [
                   "relative flex w-full h-12 items-center gap-3 rounded-[0.625rem] px-3 transition md:h-11",
-                  "justify-center lg:justify-start",
+                  "justify-center md:justify-start",
                   ini
                     ? "bg-cream-50 text-forest-900 shadow-[0_4px_14px_-8px_rgba(0,0,0,0.6)]"
                     : "text-cream-50/75 hover:bg-cream-50/10 hover:text-cream-50 active:bg-cream-50/15",
@@ -219,7 +218,7 @@ export function Sidebar({
                     <span
                       className={[
                         "min-w-0 flex-1 truncate text-left text-[0.875rem] font-bold",
-                        terbuka ? "hidden lg:block" : "hidden",
+                        terbuka ? "hidden md:block" : "hidden",
                       ].join(" ")}
                     >
                       {label}
@@ -228,13 +227,13 @@ export function Sidebar({
                       <span
                         className={[
                           "shrink-0 rounded-full px-1.5 py-0.5 text-[0.625rem] font-extrabold tabular-nums leading-none",
-                          "lg:static lg:ml-auto",
+                          "md:static md:ml-auto",
                           ini
                             ? "bg-forest-900 text-cream-50"
                             : warna === "sela"
                               ? "bg-sela-500 text-forest-950"
                               : "bg-cream-50/20 text-cream-50",
-                          "absolute right-1.5 top-1.5 lg:relative lg:right-auto lg:top-auto",
+                          "absolute right-1.5 top-1.5 md:relative md:right-auto md:top-auto",
                         ].join(" ")}
                         aria-label={`${lencana} ${label}`}
                       >
