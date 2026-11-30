@@ -21,7 +21,7 @@
  * tetap tertutup kalau kode ini salah.
  */
 import { NextResponse } from "next/server";
-import { PESAN_ENV_KOSONG, punyaEnvBaca, punyaKunciServer, db } from "@/app/lib/order/db";
+import { PESAN_ENV_KOSONG, punyaEnvBaca, punyaKunciServer } from "@/app/lib/order/db";
 import {
   buatBahan,
   catatGerakan,
@@ -30,7 +30,6 @@ import {
   daftarPembelian,
   hppHarian,
   hppSemuaMenu,
-  hapusBahan,
   opname,
   resepMenu,
   riwayatStok,
@@ -38,7 +37,6 @@ import {
   ubahBahan,
 } from "@/app/lib/order/stok";
 import { awalHariIni } from "@/app/lib/order/riwayat";
-import { daftarKategoriBahan, buatKategoriBahan, ubahKategoriBahan, hapusKategoriBahan } from "@/app/lib/order/kategori-bahan";
 
 export const dynamic = "force-dynamic";
 
@@ -67,27 +65,10 @@ export async function GET(req: Request) {
 
   try {
     switch (lihat) {
-      case "kategori_bahan": {
-        const r = await daftarKategoriBahan();
-        if (!r.ok) return galat(r.pesan);
-        return NextResponse.json({ kategori: r.data });
-      }
       case "bahan": {
-        const [r, baru, lama, resepInfo, menuInfo] = await Promise.all([
-          daftarBahan(),
-          db<{ bahan_id: number; resep_id: number }[]>("resep_bahan", { q: "select=bahan_id,resep_id" }),
-          db<{ bahan_id: number; menu_id: number }[]>("resep_menu", { q: "select=bahan_id,menu_id" }),
-          db<{ id: number; nama: string }[]>("resep", { q: "select=id,nama" }),
-          db<{ id: number; nama: string }[]>("menu", { q: "select=id,nama" }),
-        ]);
-        for (const result of [r, baru, lama, resepInfo, menuInfo]) if (!result.ok) return galat(result.pesan);
-        if (!r.ok || !baru.ok || !lama.ok || !resepInfo.ok || !menuInfo.ok) return galat("Daftar bahan gagal dibaca.");
-        const namesRecipe = new Map(resepInfo.data.map((x) => [x.id, x.nama]));
-        const namesMenu = new Map(menuInfo.data.map((x) => [x.id, x.nama]));
-        const relasi = new Map<number, Set<string>>();
-        for (const x of baru.data) relasi.set(x.bahan_id, (relasi.get(x.bahan_id) ?? new Set()).add(namesRecipe.get(x.resep_id) ?? `Resep #${x.resep_id}`));
-        for (const x of lama.data) relasi.set(x.bahan_id, (relasi.get(x.bahan_id) ?? new Set()).add(`${namesMenu.get(x.menu_id) ?? `Menu #${x.menu_id}`} (resep lama)`));
-        return NextResponse.json({ bahan: r.data.map((x) => ({ ...x, jumlah_resep: relasi.get(x.id)?.size ?? 0, resep_terkait: [...(relasi.get(x.id) ?? [])] })) });
+        const r = await daftarBahan();
+        if (!r.ok) return galat(r.pesan);
+        return NextResponse.json({ bahan: r.data });
       }
       case "perlu": {
         const r = await daftarBahan();
@@ -167,24 +148,11 @@ export async function POST(req: Request) {
 
   try {
     switch (aksi) {
-      case "kategori_bahan": {
-        const r = await buatKategoriBahan(String(b.nama ?? ""));
-        return jawab(r);
-      }
-      case "ubah_kategori_bahan": {
-        const r = await ubahKategoriBahan(Number(b.id), String(b.nama ?? ""));
-        return jawab(r);
-      }
-      case "hapus_kategori_bahan": {
-        const r = await hapusKategoriBahan(Number(b.id));
-        return jawab(r);
-      }
       case "bahan": {
         const r = await buatBahan({
           nama: String(b.nama ?? ""),
           satuan: String(b.satuan ?? ""),
-          kategori: typeof b.kategori === "string" ? b.kategori : undefined,
-          kategori_id: Number(b.kategori_id) || undefined,
+          kategori: String(b.kategori ?? "Lainnya"),
           harga_satuan: Number(b.harga_satuan ?? 0),
           stok_minimum: Number(b.stok_minimum ?? 0),
           stok_awal: Number(b.stok_awal ?? 0),
@@ -192,15 +160,11 @@ export async function POST(req: Request) {
         });
         return jawab(r);
       }
-      case "hapus_bahan": {
-        const r = await hapusBahan(Number(b.id));
-        return jawab(r);
-      }
       case "ubah_bahan": {
         const id = Number(b.id);
         if (!Number.isFinite(id)) return salah("id bahan wajib diisi.");
         const patch: Record<string, unknown> = {};
-        for (const k of ["nama", "satuan", "kategori", "kategori_id", "stok_minimum", "aktif", "catatan"] as const) {
+        for (const k of ["nama", "satuan", "kategori", "stok_minimum", "aktif", "catatan"] as const) {
           if (b[k] !== undefined) patch[k] = b[k];
         }
         const r = await ubahBahan(id, patch);

@@ -45,14 +45,12 @@ import { Sidebar } from "./Sidebar";
 import { saringMenu, hitungPerKategori, type SaringanStatus } from "@/app/lib/order/saring";
 import { TabMeja } from "./TabMeja";
 import { TabStok } from "./TabStok";
-import { TabResep } from "./TabResep";
 import { KartuRingkasan } from "./KartuRingkasan";
 import { DaftarRiwayat } from "./DaftarRiwayat";
 import type { BarisRiwayat, RingkasanPenjualan } from "@/app/lib/order/riwayat";
 
 type Saringan = SaringanStatus;
-type HppMenuAdmin = { hpp: number; lengkap: boolean; jumlah_bahan: number; laba: number; persen: number | null; resep_nama: string[] };
-type MenuDraft = Partial<Menu> & { resep?: { resep_id: number; jumlah: number }[] };
+type HppMenuAdmin = { hpp: number; lengkap: boolean; jumlah_bahan: number };
 
 export function PortalAdmin({
   awal,
@@ -75,8 +73,9 @@ export function PortalAdmin({
   const [sibukBiaya, setSibukBiaya] = useState(false);
   const [pesanBiaya, setPesanBiaya] = useState("");
   const [galat, setGalat] = useState(galatAwal);
-  const [tab, setTab] = useState<"menu" | "biaya" | "jam" | "meja" | "penjualan" | "stok" | "resep">("penjualan");
+  const [tab, setTab] = useState<"menu" | "biaya" | "jam" | "meja" | "penjualan" | "stok">("penjualan");
   const [sidebarTerbuka, setSidebarTerbuka] = useState(true);
+  const [menuResepAwalId, setMenuResepAwalId] = useState<number | null>(null);
   useEffect(() => {
     try {
       if (window.localStorage.getItem("nabawi.sidebar") === "tutup") setSidebarTerbuka(false);
@@ -142,7 +141,7 @@ export function PortalAdmin({
       const res = await fetch("/api/order/stok?lihat=hpp", { cache: "no-store" });
       if (!res.ok) return;
       const j = (await res.json()) as {
-        menu?: { menu_id: number; hpp: number; lengkap: boolean; jumlah_bahan: number; laba: number; persen: number | null; resep_nama: string[] }[];
+        menu?: { menu_id: number; hpp: number; lengkap: boolean; jumlah_bahan: number }[];
       };
       if (!Array.isArray(j.menu)) return;
       setHppMenu(new Map(j.menu.map((item) => [item.menu_id, item])));
@@ -337,7 +336,7 @@ export function PortalAdmin({
     }
   }
 
-  async function ubahMenu(m: Menu, patch: MenuDraft) {
+  async function ubahMenu(m: Menu, patch: Partial<Menu>) {
     setSibuk(true);
     setGalat("");
     try {
@@ -351,8 +350,7 @@ export function PortalAdmin({
         setGalat(j.pesan ?? "Gagal menyimpan perubahan.");
         return false;
       }
-      const { resep: _resep, ...patchMenu } = patch;
-      setMenu((daftar) => daftar.map((x) => (x.id === m.id ? { ...x, ...patchMenu } : x)));
+      setMenu((daftar) => daftar.map((x) => (x.id === m.id ? { ...x, ...patch } : x)));
       setTersimpan(`${m.nama} diperbarui`);
       setTimeout(() => setTersimpan(""), 2500);
       return true;
@@ -372,7 +370,6 @@ export function PortalAdmin({
     pilihan: PilihanMenu[];
     rekomendasi: boolean;
     foto_url: string | null;
-    resep: { resep_id: number; jumlah: number }[];
   }) {
     setSibuk(true);
     setGalat("");
@@ -390,6 +387,13 @@ export function PortalAdmin({
       const dibuat = Array.isArray(j.data) ? j.data[0] : j.data;
       if (dibuat) setMenu((d) => [...d, dibuat as Menu]);
       setBaru(false);
+      if (typeof dibuat?.id === "number") {
+        // Alur berlanjut ke editor resep: produk baru belum masuk katalog jual
+        // sampai takaran bahan per porsinya disimpan.
+        setMenuResepAwalId(dibuat.id);
+        setTab("stok");
+        window.scrollTo({ top: 0 });
+      }
       // Menu baru yang tidak cocok saringan akan "hilang" dari tabel tepat
       // setelah disimpan — admin mengira penyimpanan gagal. Saringan
       // dibersihkan supaya baris barunya pasti terlihat.
@@ -403,36 +407,6 @@ export function PortalAdmin({
     } finally {
       setSibuk(false);
     }
-  }
-
-  async function duplikatMenu(m: Menu) {
-    try {
-      const res = await fetch(`/api/order/resep?menu_id=${m.id}`, { cache: "no-store" });
-      const data = await res.json();
-      if (!res.ok) { setGalat(data.pesan ?? "Tautan resep menu gagal dibaca."); return; }
-      await simpanBaru({
-        nama: `${m.nama} (Salinan)`.slice(0, 80),
-        deskripsi: m.deskripsi ?? "",
-        harga: m.harga,
-        kategori_id: m.kategori_id,
-        pilihan: m.pilihan ?? [],
-        rekomendasi: false,
-        foto_url: m.foto_url ?? null,
-        resep: data.tertaut ?? [],
-      });
-    } catch { setGalat("Koneksi terputus. Menu belum diduplikasi."); }
-  }
-
-  async function hapusMenuAdmin(m: Menu) {
-    if (!window.confirm(`Hapus menu “${m.nama}”? Menu yang sudah masuk riwayat pesanan akan ditolak penghapusannya.`)) return;
-    try {
-      const res = await fetch("/api/order/menu", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: m.id }) });
-      const data = await res.json();
-      if (!res.ok) { setGalat(data.pesan ?? "Menu tidak dapat dihapus."); return; }
-      setMenu((items) => items.filter((item) => item.id !== m.id));
-      setHppMenu((current) => { const next = new Map(current); next.delete(m.id); return next; });
-      setGalat("");
-    } catch { setGalat("Koneksi terputus. Menu belum dihapus."); }
   }
 
   return (
@@ -454,7 +428,6 @@ export function PortalAdmin({
           { kunci: "biaya", label: "Biaya", href: "#biaya", Ikon: IkonPajak },
           { kunci: "meja", label: "Meja", href: "#meja", Ikon: IkonMeja },
           { kunci: "stok", label: "Stok", href: "#stok", Ikon: IkonStok },
-          { kunci: "resep", label: "Resep", href: "#resep", Ikon: IkonStok },
           { kunci: "jam", label: "Jam buka", href: "#jam", Ikon: IkonJam },
         ]}
       />
@@ -819,7 +792,6 @@ export function PortalAdmin({
                         </p>
                       )}
                       <p className="mt-1 text-[1rem] font-extrabold tabular-nums text-forest-900">{rupiah(m.harga)}</p>
-                      <p className="text-[0.6875rem] text-tinta-500">Resep: {hppMenu.get(m.id)?.resep_nama.join(", ") || "belum tertaut"}</p>
                       <div className="flex items-baseline justify-between border-t border-bersih-100 pt-1 text-[0.6875rem]">
                         <span
                           title={`HPP bahan ditambah ${TAMBAHAN_HPP_PERSEN}%`}
@@ -836,14 +808,6 @@ export function PortalAdmin({
                           })()}
                         </span>
                       </div>
-                      {(() => {
-                        const dataHpp = hppMenu.get(m.id);
-                        return dataHpp?.lengkap && dataHpp.jumlah_bahan > 0 ? (
-                          <p className="text-[0.6875rem] font-semibold text-tinta-500">
-                            Profit {rupiah(dataHpp.laba)} · margin {dataHpp.persen === null ? "—" : `${dataHpp.persen}%`}
-                          </p>
-                        ) : null;
-                      })()}
                       <div className="mt-auto grid grid-cols-2 gap-2 pt-1">
                         <button
                           type="button"
@@ -862,9 +826,9 @@ export function PortalAdmin({
                           onClick={() => setSunting(m)}
                           disabled={!bisaUbah}
                           className="h-10 rounded-[0.5rem] border border-bersih-200 px-2 text-[0.75rem] font-bold text-tinta-700 disabled:opacity-40"
-                        >Ubah</button>
-                        <button type="button" onClick={() => void duplikatMenu(m)} disabled={!bisaUbah || sibuk} className="h-10 rounded-[0.5rem] border border-bersih-200 px-2 text-[0.75rem] font-bold text-tinta-700 disabled:opacity-40">Duplikat</button>
-                        <button type="button" onClick={() => void hapusMenuAdmin(m)} disabled={!bisaUbah || sibuk} className="h-10 rounded-[0.5rem] border border-sela-200 px-2 text-[0.75rem] font-bold text-sela-800 disabled:opacity-40">Hapus</button>
+                        >
+                          Ubah produk
+                        </button>
                       </div>
                     </div>
                   </li>
@@ -1037,8 +1001,7 @@ export function PortalAdmin({
 
       {tab === "meja" && <TabMeja meja={meja} />}
 
-      {tab === "stok" && <TabStok />}
-      {tab === "resep" && <TabResep />}
+      {tab === "stok" && <TabStok menuIdAwal={menuResepAwalId} />}
 
       {tab === "jam" && (
         <div className="max-w-xl p-4 sm:p-6">
@@ -1188,7 +1151,6 @@ export function PortalAdmin({
               pilihan: patch.pilihan ?? [],
               rekomendasi: patch.rekomendasi === true,
               foto_url: patch.foto_url ?? null,
-              resep: patch.resep ?? [],
             });
           }}
           sibuk={sibuk}
@@ -1252,7 +1214,7 @@ function DialogMenu({
   menu?: Menu;
   kategori: KategoriMenu[];
   onTutup: () => void;
-  onSimpan: (patch: MenuDraft) => void;
+  onSimpan: (patch: Partial<Menu>) => void;
   sibuk: boolean;
 }) {
   const [nama, setNama] = useState(menu?.nama ?? "");
@@ -1276,24 +1238,6 @@ function DialogMenu({
     () => (menu?.pilihan ?? []).map((p) => ({ nama: p.nama, tambah: p.tambah ? String(p.tambah) : "" }))
   );
   const [rekomendasi, setRekomendasi] = useState(menu?.rekomendasi === true);
-  const [daftarResep, setDaftarResep] = useState<{ id: number; nama: string; kategori: string; hpp: number; bahan: { nama: string; jumlah: number; satuan: string; subtotal: number }[] }[]>([]);
-  const [bahanMaster, setBahanMaster] = useState<{ id: number; nama: string; kategori: string; satuan: string; harga_satuan: number }[]>([]);
-  const [resepCepatBuka, setResepCepatBuka] = useState(false);
-  const [resepMenu, setResepMenu] = useState<{ resep_id: number; jumlah: string }[]>([]);
-  const [memuatResep, setMemuatResep] = useState(true);
-  useEffect(() => {
-    let aktif = true;
-    const url = menu ? `/api/order/resep?menu_id=${menu.id}` : "/api/order/resep";
-    Promise.all([fetch(url, { cache: "no-store" }), fetch("/api/order/stok?lihat=bahan", { cache: "no-store" })]).then(async ([res, bahanRes]) => {
-      const [data, bahanData] = await Promise.all([res.json(), bahanRes.json()]);
-      if (!res.ok || !bahanRes.ok) throw new Error(data.pesan ?? bahanData.pesan ?? "Resep gagal dimuat.");
-      if (!aktif) return;
-      setDaftarResep(data.resep ?? []);
-      setBahanMaster(bahanData.bahan ?? []);
-      setResepMenu((data.tertaut ?? []).map((x: { resep_id: number; jumlah: number }) => ({ resep_id: x.resep_id, jumlah: String(x.jumlah) })));
-    }).catch(() => { if (aktif) setDaftarResep([]); }).finally(() => { if (aktif) setMemuatResep(false); });
-    return () => { aktif = false; };
-  }, [menu?.id]);
 
   const angka = Number(harga.replace(/\D/g, "")) || 0;
   // Baris pilihan yang namanya kosong diabaikan, bukan membuat seluruh
@@ -1306,14 +1250,10 @@ function DialogMenu({
     (p, i) => pilihanBersih.findIndex((q) => q.nama.toLowerCase() === p.nama.toLowerCase()) !== i
   );
   const sah = nama.trim().length > 0 && angka > 0 && !namaPilihanGanda;
-  const totalHppResep = resepMenu.reduce((sum, x) => {
-    const r = daftarResep.find((item) => item.id === x.resep_id);
-    return sum + (r?.hpp ?? 0) * (Number(x.jumlah) || 0);
-  }, 0);
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-tinta-900/50 p-4">
-      <div className="max-h-[92dvh] w-full max-w-xl overflow-auto rounded-[0.875rem] bg-bersih-0 p-4 shadow-2xl">
+      <div className="w-full max-w-md rounded-[0.875rem] bg-bersih-0 p-4 shadow-2xl">
         <h3 className="text-[1.0625rem] font-extrabold text-tinta-900">
           {menu ? "Ubah menu" : "Menu baru"}
         </h3>
@@ -1383,37 +1323,6 @@ function DialogMenu({
             </select>
           </div>
         </div>
-
-        <section className="mt-3 rounded-[0.625rem] border border-bersih-200 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <h4 className="text-xs font-extrabold uppercase tracking-wide text-tinta-600">Tautan resep</h4>
-            <div className="flex gap-3">
-              <button type="button" onClick={() => setResepCepatBuka(true)} className="text-xs font-bold text-tinta-700">+ Buat resep baru</button>
-              <button type="button" onClick={() => setResepMenu((list) => [...list, { resep_id: daftarResep.find((r) => !list.some((x) => x.resep_id === r.id))?.id ?? 0, jumlah: "1" }])} disabled={!daftarResep.some((r) => !resepMenu.some((x) => x.resep_id === r.id))} className="text-xs font-bold text-forest-800">+ Tambah resep</button>
-            </div>
-          </div>
-          {memuatResep ? <p className="mt-2 text-xs text-tinta-500">Memuat resep…</p> : resepMenu.length === 0 ? <p className="mt-2 text-xs text-tinta-500">Belum ada resep tertaut. Menu belum dapat dijual sampai resep disiapkan.</p> : null}
-          <div className="mt-2 grid gap-2">
-            {resepMenu.map((row, i) => {
-              const r = daftarResep.find((x) => x.id === row.resep_id);
-              return <div key={`${row.resep_id}-${i}`} className="rounded border border-bersih-100 p-2">
-                <div className="grid grid-cols-[1fr_5rem_auto] gap-2">
-                  <select value={row.resep_id} onChange={(e) => setResepMenu((list) => list.map((x, j) => j === i ? { ...x, resep_id: Number(e.target.value) } : x))} className="h-10 min-w-0 rounded border border-bersih-200 bg-white px-2 text-xs">
-                    <option value={0}>Pilih resep</option>
-                    {daftarResep.filter((x) => !resepMenu.some((y, j) => y.resep_id === x.id && j !== i)).map((x) => <option key={x.id} value={x.id}>{x.nama} · HPP {rupiah(x.hpp)}</option>)}
-                  </select>
-                  <input type="number" min="0.001" step="0.001" aria-label="Qty resep" value={row.jumlah} onChange={(e) => setResepMenu((list) => list.map((x, j) => j === i ? { ...x, jumlah: e.target.value } : x))} className="h-10 rounded border border-bersih-200 px-2 text-xs" />
-                  <button type="button" onClick={() => setResepMenu((list) => list.filter((_, j) => j !== i))} className="text-xs font-bold text-sela-800">Hapus</button>
-                </div>
-                {r && <div className="mt-2 text-[0.6875rem] text-tinta-500">{r.bahan.map((b) => `${b.nama} ${b.jumlah} ${b.satuan}`).join(" · ")}<br />Subtotal resep: {rupiah(r.hpp * (Number(row.jumlah) || 0))}</div>}
-              </div>;
-            })}
-          </div>
-          <div className="mt-3 flex flex-wrap justify-between gap-1 border-t border-bersih-100 pt-2 text-xs">
-            <span>HPP menu {rupiah(totalHppResep)}</span><span>Estimasi profit {rupiah(angka - totalHppResep)}</span><span>Margin {angka ? `${Math.round(((angka - totalHppResep) / angka) * 100)}%` : "—"}</span>
-          </div>
-          {resepMenu.length > 0 && angka <= totalHppResep && <p className="mt-2 rounded bg-sela-50 p-2 text-xs font-bold text-sela-800">Harga jual tidak lebih tinggi dari total HPP.</p>}
-        </section>
 
         {/* ── Pilihan / add-on ─────────────────────────────────────────
             Satu pilihan per item (keputusan pemilik). Kalau daftar kosong,
@@ -1547,7 +1456,6 @@ function DialogMenu({
                 // menghapus semua pilihan dari sebuah menu.
                 pilihan: pilihanBersih,
                 rekomendasi,
-                resep: resepMenu.filter((x) => x.resep_id > 0 && Number(x.jumlah) > 0).map((x) => ({ resep_id: x.resep_id, jumlah: Number(x.jumlah) })),
               })
             }
             className="tombol-utama h-11 flex-1 text-[0.9375rem]"
@@ -1555,50 +1463,9 @@ function DialogMenu({
             {sibuk ? "Menyimpan…" : "Simpan"}
           </button>
         </div>
-        {resepCepatBuka && (
-          <DialogResepCepat
-            bahan={bahanMaster}
-            onTutup={() => setResepCepatBuka(false)}
-            onSelesai={(resepBaru) => {
-              setDaftarResep((daftar) => [...daftar, resepBaru]);
-              setResepMenu((daftar) => [...daftar, { resep_id: resepBaru.id, jumlah: "1" }]);
-              setResepCepatBuka(false);
-            }}
-          />
-        )}
       </div>
     </div>
   );
-}
-
-function DialogResepCepat({ bahan, onTutup, onSelesai }: {
-  bahan: { id: number; nama: string; kategori: string; satuan: string; harga_satuan: number }[];
-  onTutup: () => void;
-  onSelesai: (resep: { id: number; nama: string; kategori: string; hpp: number; bahan: { nama: string; jumlah: number; satuan: string; subtotal: number }[] }) => void;
-}) {
-  const [nama, setNama] = useState("");
-  const [kategori, setKategori] = useState("Utama");
-  const [baris, setBaris] = useState<{ bahan_id: number; jumlah: string }[]>([{ bahan_id: bahan[0]?.id ?? 0, jumlah: "" }]);
-  const [sibuk, setSibuk] = useState(false);
-  const hpp = baris.reduce((sum, x) => sum + (Number(x.jumlah) || 0) * (bahan.find((b) => b.id === x.bahan_id)?.harga_satuan ?? 0), 0);
-  const simpan = async () => {
-    setSibuk(true);
-    try {
-      const res = await fetch("/api/order/resep", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ aksi: "buat", nama, kategori, bahan: baris.map((x) => ({ bahan_id: x.bahan_id, jumlah: Number(x.jumlah) })) }) });
-      const j = await res.json();
-      if (!res.ok) { window.alert(j.pesan ?? "Resep gagal dibuat."); return; }
-      onSelesai(j.data);
-    } catch { window.alert("Koneksi terputus. Resep belum dibuat."); }
-    finally { setSibuk(false); }
-  };
-  return <div className="fixed inset-0 z-[60] grid place-items-center bg-tinta-900/60 p-3"><section role="dialog" aria-modal="true" aria-label="Buat resep baru" className="max-h-[85dvh] w-full max-w-lg overflow-auto rounded-xl bg-white p-4 shadow-2xl">
-    <h3 className="text-lg font-extrabold">Buat resep baru</h3>
-    <div className="mt-3 grid grid-cols-2 gap-2"><label className="text-xs font-bold">Nama resep<input value={nama} onChange={(e) => setNama(e.target.value)} className="mt-1 h-10 w-full rounded border px-2" /></label><label className="text-xs font-bold">Kategori resep<input value={kategori} onChange={(e) => setKategori(e.target.value)} className="mt-1 h-10 w-full rounded border px-2" /></label></div>
-    <div className="mt-3 grid gap-2">{baris.map((x, i) => <div key={i} className="grid grid-cols-[1fr_7rem_auto] gap-2"><select value={x.bahan_id} onChange={(e) => setBaris((v) => v.map((y, j) => j === i ? { ...y, bahan_id: Number(e.target.value) } : y))} className="h-10 min-w-0 rounded border px-2 text-xs"><option value={0}>Pilih bahan</option>{bahan.filter((b) => !baris.some((y, j) => j !== i && y.bahan_id === b.id)).map((b) => <option key={b.id} value={b.id}>{b.nama} · {b.kategori} · {b.satuan} · {rupiah(b.harga_satuan)}</option>)}</select><input type="number" min="0.001" step="0.001" value={x.jumlah} onChange={(e) => setBaris((v) => v.map((y, j) => j === i ? { ...y, jumlah: e.target.value } : y))} placeholder="Qty" className="h-10 rounded border px-2 text-xs" /><button onClick={() => setBaris((v) => v.filter((_, j) => j !== i))} className="text-xs text-sela-800">Hapus</button></div>)}</div>
-    <button onClick={() => setBaris((v) => [...v, { bahan_id: bahan.find((b) => !v.some((x) => x.bahan_id === b.id))?.id ?? 0, jumlah: "" }])} disabled={baris.length >= bahan.length} className="mt-2 text-xs font-bold">+ Tambah bahan</button>
-    <p className="mt-3 font-extrabold">HPP/porsi: {rupiah(hpp)}</p>
-    <div className="mt-3 flex justify-end gap-2"><button onClick={onTutup} className="h-10 rounded border px-3">Batal</button><button disabled={sibuk || !nama.trim() || !baris.length} onClick={() => void simpan()} className="tombol-utama h-10 px-4 disabled:opacity-50">{sibuk ? "Menyimpan…" : "Buat dan tautkan"}</button></div>
-  </section></div>;
 }
 
 /**

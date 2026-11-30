@@ -13,8 +13,7 @@
  */
 import { NextResponse } from "next/server";
 import { punyaKunciServer } from "@/app/lib/order/db";
-import { hapusMenu, simpanMenu, tambahMenu } from "@/app/lib/order/menu-admin";
-import { simpanTautanMenu } from "@/app/lib/order/resep";
+import { simpanMenu, tambahMenu } from "@/app/lib/order/menu-admin";
 
 export const dynamic = "force-dynamic";
 
@@ -33,29 +32,7 @@ export async function POST(req: Request) {
   }
   const hasil = await tambahMenu(b);
   if (!hasil.ok) return NextResponse.json({ pesan: hasil.pesan }, { status: 400 });
-  const x = b as Record<string, unknown>;
-  const dibuat = Array.isArray(hasil.data) ? hasil.data[0] as Record<string, unknown> | undefined : hasil.data as Record<string, unknown>;
-  if (Array.isArray(x.resep) && typeof dibuat?.id === "number") {
-    const linked = await simpanTautanMenu(dibuat.id, bacaTautan(x.resep));
-    if (!linked.ok) return NextResponse.json({ pesan: linked.pesan, data: hasil.data }, { status: 400 });
-  }
   return NextResponse.json({ ok: true, data: hasil.data });
-}
-
-export async function DELETE(req: Request) {
-  if (!punyaKunciServer()) return NextResponse.json({ pesan: "Kunci server database belum dipasang." }, { status: 503 });
-  let body: { id?: unknown };
-  try { body = await req.json() as { id?: unknown }; }
-  catch { return NextResponse.json({ pesan: "Isi permintaan tidak terbaca." }, { status: 400 }); }
-  const r = await hapusMenu(Number(body.id));
-  return r.ok ? NextResponse.json({ ok: true }) : NextResponse.json({ pesan: r.pesan }, { status: 409 });
-}
-
-function bacaTautan(input: unknown[]): { resep_id: number; jumlah: number }[] {
-  return input.map((item) => {
-    const x = item as Record<string, unknown>;
-    return { resep_id: Number(x.resep_id), jumlah: Number(x.jumlah) };
-  });
 }
 
 export async function PATCH(req: Request) {
@@ -77,10 +54,5 @@ export async function PATCH(req: Request) {
   }
   const hasil = await simpanMenu(id, b);
   if (!hasil.ok) return NextResponse.json({ pesan: hasil.pesan }, { status: 400 });
-  const x = b as Record<string, unknown>;
-  if (Array.isArray(x.resep)) {
-    const linked = await simpanTautanMenu(id, bacaTautan(x.resep));
-    if (!linked.ok) return NextResponse.json({ pesan: linked.pesan, data: hasil.data }, { status: 400 });
-  }
   return NextResponse.json({ ok: true, data: hasil.data });
 }
