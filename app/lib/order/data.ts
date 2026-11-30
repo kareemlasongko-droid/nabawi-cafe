@@ -170,9 +170,9 @@ export async function buatPesanan(masuk: {
     if (!mnu) {
       return { ok: false, pesan: `Ada menu yang tidak dikenal (id ${it.menu_id}).` };
     }
-    // Katalog publik menyembunyikan menu tanpa resep; endpoint tetap
-    // memeriksa ulang agar permintaan buatan tidak melewati aturan ini.
-    if (!menuDenganResep.has(mnu.id)) {
+    // Draf dan menu tanpa resep tidak boleh lolos meski ada permintaan
+    // buatan yang melewati katalog publik.
+    if (mnu.draf || !menuDenganResep.has(mnu.id)) {
       return { ok: false, pesan: `${mnu.nama} belum dapat dipesan.` };
     }
     // Item habis ditolak di server juga, bukan hanya disembunyikan di layar.

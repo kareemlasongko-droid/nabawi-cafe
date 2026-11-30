@@ -72,6 +72,8 @@ export type Menu = {
   kategori_id: number | null;
   foto_url: string | null;
   tersedia: boolean;
+  /** Menu baru tetap draf sampai resep dilengkapi dan diterbitkan. */
+  draf?: boolean;
   urutan: number;
   /**
    * Opsi yang bisa dipilih. Kosong berarti menu ini tidak punya pilihan.

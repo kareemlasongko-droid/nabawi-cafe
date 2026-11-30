@@ -562,7 +562,9 @@ const server = createServer((req, res) => {
     return;
   }
 
-  const namaTabel = jalur.replace(/^\/rest\/v1\//, "").split("/")[0];
+  const jalurApi = jalur.replace(/^\/rest\/v1\//, "");
+  const rpcNama = jalurApi.startsWith("rpc/") ? jalurApi.slice(4) : null;
+  const namaTabel = rpcNama ? "resep_menu" : jalurApi.split("/")[0];
   const daftar = tabel[namaTabel];
 
   res.setHeader("Content-Type", "application/json");
@@ -620,6 +622,24 @@ const server = createServer((req, res) => {
       } catch {
         res.statusCode = 400;
         res.end(JSON.stringify({ message: "badan bukan JSON" }));
+        return;
+      }
+      if (rpcNama === "simpan_resep_menu") {
+        const menu_id = Number(isi.p_menu_id);
+        const baris = isi.p_baris;
+        const bahan = Array.isArray(baris) ? baris.map((x) => Number(x.bahan_id)) : [];
+        if (!menu_id || !baris?.length || new Set(bahan).size !== bahan.length || bahan.some((id) => !id || !tabel.bahan.some((x) => x.id === id))) {
+          res.statusCode = 400;
+          res.end(JSON.stringify({ message: "parameter resep tidak sah" }));
+          return;
+        }
+        const pengganti = baris.map((x) => ({
+          id: urutId++, menu_id, bahan_id: Number(x.bahan_id),
+          jumlah: Number(x.jumlah), perkiraan: x.perkiraan ?? false,
+        }));
+        tabel.resep_menu = tabel.resep_menu.filter((x) => x.menu_id !== menu_id).concat(pengganti);
+        res.statusCode = 200;
+        res.end(JSON.stringify(pengganti.length));
         return;
       }
       const masuk = Array.isArray(isi) ? isi : [isi];
