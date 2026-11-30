@@ -409,6 +409,7 @@ export async function hppSemuaMenu(): Promise<
       menu_id: number;
       nama: string;
       harga: number;
+      kategori_id: number | null;
       hpp: number;
       hpp_bahan: number;
       hpp_q_factor: number;
@@ -424,8 +425,8 @@ export async function hppSemuaMenu(): Promise<
   >
 > {
   const [menuRes, resepRes, bahanRes] = await Promise.all([
-    db<{ id: number; nama: string; harga: number; q_factor_persen: number; biaya_kemasan: number }[]>("menu", {
-      q: "select=id,nama,harga,q_factor_persen,biaya_kemasan&order=nama.asc",
+    db<{ id: number; nama: string; harga: number; kategori_id: number | null; q_factor_persen: number; biaya_kemasan: number }[]>("menu", {
+      q: "select=id,nama,harga,kategori_id,q_factor_persen,biaya_kemasan&order=nama.asc",
     }),
     db<{ menu_id: number; bahan_id: number; jumlah: number; perkiraan: boolean }[]>("resep_menu", {
       q: "select=menu_id,bahan_id,jumlah,perkiraan",
@@ -460,6 +461,7 @@ export async function hppSemuaMenu(): Promise<
         menu_id: m.id,
         nama: m.nama,
         harga: m.harga,
+        kategori_id: m.kategori_id,
         hpp,
         hpp_bahan: rincian.hppBahan,
         hpp_q_factor: rincian.hppQFactor,

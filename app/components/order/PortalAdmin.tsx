@@ -1096,7 +1096,7 @@ export function PortalAdmin({
 
       {tab === "meja" && <TabMeja meja={meja} />}
 
-      {tab === "stok" && <TabStok menuIdAwal={menuResepAwalId} onTerbitkan={terbitkanMenu} />}
+      {tab === "stok" && <TabStok menuIdAwal={menuResepAwalId} onTerbitkan={terbitkanMenu} kategoriMenu={awal.kategori} />}
 
       {tab === "jam" && (
         <div className="max-w-xl p-4 sm:p-6">

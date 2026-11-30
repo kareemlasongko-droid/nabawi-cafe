@@ -25,7 +25,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { rupiah } from "@/app/lib/order/tipe";
+import { rupiah, type KategoriMenu } from "@/app/lib/order/tipe";
 import { hargaEfektif, rincianHppMenu, hppDenganTambahan, TAMBAHAN_HPP_PERSEN } from "@/app/lib/order/hpp";
 
 // ── Tipe respons API (bentuk persis yang dikirim /api/order/stok) ──────
@@ -80,6 +80,17 @@ type HppMenu = {
   jumlah_bahan: number;
 };
 
+type MenuResepAdmin = {
+  id: number;
+  nama: string;
+  harga: number;
+  kategori_id: number | null;
+  hpp: number;
+  jumlah_bahan: number;
+  biaya_kemasan: number;
+  q_factor_persen: number;
+};
+
 type HppHari = {
   tanggal: string;
   omzet: number;
@@ -125,9 +136,11 @@ const LABEL_JENIS: Record<string, string> = {
 export function TabStok({
   menuIdAwal = null,
   onTerbitkan,
+  kategoriMenu = [],
 }: {
   menuIdAwal?: number | null;
   onTerbitkan?: (id: number) => Promise<boolean>;
+  kategoriMenu?: KategoriMenu[];
 }) {
   const [bagian, setBagian] = useState<Bagian>(menuIdAwal ? "resep" : "bahan");
 
@@ -160,7 +173,7 @@ export function TabStok({
       </div>
 
       {bagian === "bahan" && <BagianBahan />}
-      {bagian === "resep" && <BagianResep menuIdAwal={menuIdAwal} onTerbitkan={onTerbitkan} />}
+      {bagian === "resep" && <BagianResep menuIdAwal={menuIdAwal} onTerbitkan={onTerbitkan} kategoriMenu={kategoriMenu} />}
       {bagian === "catat" && <BagianCatat />}
       {bagian === "hpp" && <BagianHpp />}
     </div>
@@ -726,15 +739,16 @@ function OpnameKecil({
 function BagianResep({
   menuIdAwal = null,
   onTerbitkan,
+  kategoriMenu = [],
 }: {
   menuIdAwal?: number | null;
   onTerbitkan?: (id: number) => Promise<boolean>;
+  kategoriMenu?: KategoriMenu[];
 }) {
-  const [menu, setMenu] = useState<{ id: number; nama: string; harga: number; hpp: number; biaya_kemasan: number; q_factor_persen: number }[] | null>(
-    null,
-  );
+  const [menu, setMenu] = useState<MenuResepAdmin[] | null>(null);
   const [bahan, setBahan] = useState<Bahan[]>([]);
   const [cari, setCari] = useState("");
+  const [kategoriSaring, setKategoriSaring] = useState<number | "semua" | "tanpa">("semua");
   const [dipilih, setDipilih] = useState<number | null>(menuIdAwal);
   const [pesan, setPesan] = useState("");
 
@@ -761,24 +775,40 @@ function BagianResep({
     muat();
   }, [muat]);
 
-  const tersaring = useMemo(() => {
-    const q = cari.trim().toLowerCase();
-    const arr = menu ?? [];
-    if (!q) return arr;
-    return arr.filter((m) => m.nama.toLowerCase().includes(q));
-  }, [menu, cari]);
+  const menuSetelahCari = useMemo(() => {
+    const q = cari.trim().toLocaleLowerCase("id-ID");
+    return (menu ?? []).filter((m) => {
+      if (!q) return true;
+      const namaKategori = kategoriMenu.find((k) => k.id === m.kategori_id)?.nama ?? "Tanpa kategori";
+      return `${m.nama} ${namaKategori}`.toLocaleLowerCase("id-ID").includes(q);
+    });
+  }, [menu, cari, kategoriMenu]);
 
+  const jumlahPerKategori = useMemo(() => {
+    const jumlah = new Map<number, number>();
+    for (const m of menuSetelahCari) {
+      if (m.kategori_id !== null) jumlah.set(m.kategori_id, (jumlah.get(m.kategori_id) ?? 0) + 1);
+    }
+    return jumlah;
+  }, [menuSetelahCari]);
+  const jumlahTanpaKategori = menuSetelahCari.filter((m) => m.kategori_id === null).length;
+  const menuTersaring = useMemo(
+    () => menuSetelahCari.filter((m) => {
+      if (kategoriSaring === "semua") return true;
+      if (kategoriSaring === "tanpa") return m.kategori_id === null;
+      return m.kategori_id === kategoriSaring;
+    }),
+    [menuSetelahCari, kategoriSaring],
+  );
   const terpilih = menu?.find((m) => m.id === dipilih);
+  const namaKategori = (id: number | null) => id === null
+    ? "Tanpa kategori"
+    : kategoriMenu.find((k) => k.id === id)?.nama ?? "Kategori lain";
 
   return (
     <div className="grid gap-3">
       {pesan && <KotakPesan pesan={pesan} />}
 
-      {/*
-        Tanpa bahan sama sekali, tab ini tidak bisa dipakai. Dikatakan
-        terang-terangan, bukan dibiarkan menampilkan layar kosong yang
-        membuat admin mengira fiturnya rusak.
-      */}
       {bahan.length === 0 && !pesan && (
         <KotakKosong
           judul="Belum ada bahan"
@@ -786,39 +816,123 @@ function BagianResep({
         />
       )}
 
-      {bahan.length > 0 && (
+      {bahan.length > 0 && menu && (
         <>
-          <label className="flex h-10 items-center gap-2 rounded-[0.625rem] border border-bersih-200 bg-bersih-0 px-3">
-            <span className="sr-only">Cari menu</span>
-            <input
-              value={cari}
-              onChange={(e) => setCari(e.target.value)}
-              placeholder="Cari menu…"
-              className="w-full bg-transparent text-[0.8125rem] outline-none"
-            />
-          </label>
+          <section className="rounded-[0.875rem] bg-bersih-0 p-2.5 shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)]">
+            <label className="relative block">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-tinta-500" aria-hidden="true">⌕</span>
+              <span className="sr-only">Cari resep atau menu</span>
+              <input
+                value={cari}
+                onChange={(e) => setCari(e.target.value)}
+                type="search"
+                inputMode="search"
+                placeholder="Cari resep atau menu…"
+                aria-label="Cari resep atau menu"
+                className="h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 pl-9 pr-3 text-[0.9375rem] text-tinta-900 outline-none placeholder:text-tinta-500 focus:border-tinta-700"
+              />
+            </label>
 
-          <ul className="max-h-64 divide-y divide-bersih-200 overflow-auto rounded-[0.875rem] border border-bersih-200 bg-bersih-0">
-            {tersaring.slice(0, 60).map((m) => (
-              <li key={m.id}>
+            <div role="group" aria-label="Saring resep berdasarkan kategori menu" className="mt-2 flex w-full min-w-0 max-w-full gap-1.5 overflow-x-auto overscroll-x-contain pb-0.5 touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <button
+                type="button"
+                onClick={() => setKategoriSaring("semua")}
+                aria-pressed={kategoriSaring === "semua"}
+                className={[
+                  "flex h-11 shrink-0 items-center gap-1 rounded-full px-3 text-[0.8125rem] font-bold transition sm:h-9",
+                  kategoriSaring === "semua" ? "bg-forest-900 text-cream-50" : "bg-bersih-100 text-tinta-700 hover:bg-bersih-200",
+                ].join(" ")}
+              >
+                Semua <span className="tabular-nums opacity-60">{menuSetelahCari.length}</span>
+              </button>
+              {kategoriMenu.map((kategori) => {
+                const jumlah = jumlahPerKategori.get(kategori.id) ?? 0;
+                const aktif = kategoriSaring === kategori.id;
+                return (
+                  <button
+                    key={kategori.id}
+                    type="button"
+                    onClick={() => setKategoriSaring(aktif ? "semua" : kategori.id)}
+                    aria-pressed={aktif}
+                    className={[
+                      "flex h-11 shrink-0 items-center gap-1 rounded-full px-3 text-[0.8125rem] font-bold transition sm:h-9",
+                      aktif ? "bg-forest-900 text-cream-50" : "bg-bersih-100 text-tinta-700 hover:bg-bersih-200",
+                    ].join(" ")}
+                  >
+                    {kategori.nama} <span className="tabular-nums opacity-60">{jumlah}</span>
+                  </button>
+                );
+              })}
+              {jumlahTanpaKategori > 0 && (
                 <button
                   type="button"
-                  onClick={() => setDipilih(m.id)}
+                  onClick={() => setKategoriSaring(kategoriSaring === "tanpa" ? "semua" : "tanpa")}
+                  aria-pressed={kategoriSaring === "tanpa"}
                   className={[
-                    "flex w-full items-center gap-2 px-3 py-2 text-left",
-                    dipilih === m.id ? "bg-daun-100" : "",
+                    "flex h-11 shrink-0 items-center gap-1 rounded-full px-3 text-[0.8125rem] font-bold transition sm:h-9",
+                    kategoriSaring === "tanpa" ? "bg-forest-900 text-cream-50" : "bg-bersih-100 text-tinta-700 hover:bg-bersih-200",
                   ].join(" ")}
                 >
-                  <span className="min-w-0 flex-1 truncate text-[0.8125rem] font-semibold text-tinta-900">
-                    {m.nama}
-                  </span>
-                  <span className="shrink-0 text-[0.6875rem] tabular-nums text-tinta-500">
-                    {m.hpp > 0 ? `HPP ${rupiah(m.hpp)}` : "belum ada resep"}
-                  </span>
+                  Tanpa kategori <span className="tabular-nums opacity-60">{jumlahTanpaKategori}</span>
                 </button>
-              </li>
-            ))}
-          </ul>
+              )}
+            </div>
+            <p aria-live="polite" className="mt-2 text-right text-[0.6875rem] tabular-nums text-tinta-500">
+              {menuTersaring.length} dari {menu.length} menu
+            </p>
+          </section>
+
+          {menuTersaring.length === 0 ? (
+            <KotakKosong
+              judul={menu.length === 0 ? "Belum ada menu" : "Resep tidak ditemukan"}
+              isi={menu.length === 0 ? "Tambahkan menu terlebih dahulu untuk membuat resep." : "Coba kata pencarian atau kategori lain."}
+            />
+          ) : (
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {menuTersaring.map((m) => {
+                const aktif = dipilih === m.id;
+                const adaResep = m.jumlah_bahan > 0;
+                return (
+                  <li key={m.id}>
+                    <button
+                      type="button"
+                      onClick={() => setDipilih(m.id)}
+                      aria-pressed={aktif}
+                      className={[
+                        "flex h-full min-h-36 w-full flex-col gap-3 rounded-[0.875rem] border bg-bersih-0 p-3 text-left shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)] transition",
+                        aktif ? "border-forest-700 ring-2 ring-forest-700/15" : "border-bersih-200 hover:border-forest-700/50",
+                      ].join(" ")}
+                    >
+                      <div className="flex min-w-0 items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="line-clamp-2 text-[0.9375rem] font-extrabold leading-snug text-tinta-900">{m.nama}</h3>
+                          <span className="mt-1 inline-flex max-w-full rounded-full bg-bersih-100 px-2 py-0.5 text-[0.625rem] font-bold text-tinta-600">
+                            <span className="truncate">{namaKategori(m.kategori_id)}</span>
+                          </span>
+                        </div>
+                        <span className={[
+                          "shrink-0 rounded-full px-2 py-1 text-[0.625rem] font-extrabold",
+                          adaResep ? "bg-daun-100 text-forest-900" : "bg-amber-100 text-amber-900",
+                        ].join(" ")}>
+                          {adaResep ? `${m.jumlah_bahan} bahan` : "Perlu resep"}
+                        </span>
+                      </div>
+                      <div className="mt-auto grid grid-cols-2 gap-2 border-t border-bersih-100 pt-2">
+                        <span className="flex flex-col gap-0.5">
+                          <span className="text-[0.625rem] font-bold uppercase tracking-wider text-tinta-500">Harga jual</span>
+                          <span className="text-[0.8125rem] font-extrabold tabular-nums text-tinta-900">{rupiah(m.harga)}</span>
+                        </span>
+                        <span className="flex flex-col gap-0.5">
+                          <span className="text-[0.625rem] font-bold uppercase tracking-wider text-tinta-500">HPP / porsi</span>
+                          <span className="text-[0.8125rem] font-extrabold tabular-nums text-forest-900">{rupiah(m.hpp)}</span>
+                        </span>
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
 
           {terpilih && (
             <EditorResep
