@@ -132,6 +132,19 @@ export async function simpanMenu(
   return { ok: true, data: res.data };
 }
 
+/** Hapus menu secara permanen setelah guard transaksi database lulus. */
+export async function hapusMenu(id: number): Promise<
+  { ok: true; data: { id: number } } | { ok: false; pesan: string }
+> {
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, pesan: "Menu tidak sah." };
+  const res = await db("rpc/hapus_menu", {
+    method: "POST",
+    body: { p_menu_id: id },
+  });
+  if (!res.ok) return { ok: false, pesan: res.pesan };
+  return { ok: true, data: { id } };
+}
+
 /** Tambah menu baru. */
 export async function tambahMenu(
   data: unknown

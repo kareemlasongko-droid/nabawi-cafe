@@ -13,7 +13,7 @@
  */
 import { NextResponse } from "next/server";
 import { punyaKunciServer } from "@/app/lib/order/db";
-import { simpanMenu, tambahMenu } from "@/app/lib/order/menu-admin";
+import { hapusMenu, simpanMenu, tambahMenu } from "@/app/lib/order/menu-admin";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +31,22 @@ export async function POST(req: Request) {
     return NextResponse.json({ pesan: "Isi permintaan tidak terbaca." }, { status: 400 });
   }
   const hasil = await tambahMenu(b);
+  if (!hasil.ok) return NextResponse.json({ pesan: hasil.pesan }, { status: 400 });
+  return NextResponse.json({ ok: true, data: hasil.data });
+}
+
+export async function DELETE(req: Request) {
+  if (!punyaKunciServer()) {
+    return NextResponse.json(
+      { pesan: "Kunci server database belum dipasang, jadi menu tidak bisa dihapus." },
+      { status: 503 }
+    );
+  }
+  const id = Number(new URL(req.url).searchParams.get("id"));
+  if (!Number.isInteger(id) || id <= 0) {
+    return NextResponse.json({ pesan: "Menu tidak sah." }, { status: 400 });
+  }
+  const hasil = await hapusMenu(id);
   if (!hasil.ok) return NextResponse.json({ pesan: hasil.pesan }, { status: 400 });
   return NextResponse.json({ ok: true, data: hasil.data });
 }

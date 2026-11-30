@@ -241,6 +241,35 @@ cek("seluruh baris resep terhapus", resepTerhapus.data?.baris?.length === 0);
 const katalogSetelahHapus = await json("/api/order/menu/tersedia");
 cek("hapus resep otomatis menarik menu dari katalog", !katalogSetelahHapus.data?.menu?.some((m) => m.id === menuDrafId));
 
+// Hapus menu harus melindungi order yang belum dibayar. Setelah order
+// diselesaikan, menu beserta resepnya boleh dihapus permanen.
+const resepDrafKembali = await stok({
+  aksi: "resep",
+  menu_id: menuDrafId,
+  baris: [{ bahan_id: beras, jumlah: 150, perkiraan: false }],
+  oleh: "uji",
+});
+const terbitKembali = await json("/api/order/menu", "PATCH", { id: menuDrafId, tersedia: true, draf: false });
+cek("menu dapat diterbitkan kembali setelah resep dibuat", resepDrafKembali.status === 200 && terbitKembali.status === 200);
+const pesananDraf = await pesan("9", [{ menu_id: menuDrafId, jumlah: 1, catatan: null, pilihan: [] }]);
+const idPesananDraf = pesananDraf.data?.pesanan?.id;
+cek("order menu uji dibuat dan belum dibayar", pesananDraf.status === 200 && !!idPesananDraf);
+const hapusSaatMenunggu = await json(`/api/order/menu?id=${menuDrafId}`, "DELETE");
+cek("hapus menu dilindungi saat ada order menunggu pembayaran", hapusSaatMenunggu.status === 400);
+const tolakPesananDraf = await json("/api/order/status", "PATCH", {
+  id: idPesananDraf,
+  ke: "ditolak",
+  alasan: "Uji proteksi hapus menu",
+  oleh: "uji",
+});
+cek("order uji ditolak sebelum hapus menu", tolakPesananDraf.status === 200);
+const hapusMenuRes = await json(`/api/order/menu?id=${menuDrafId}`, "DELETE");
+cek("menu berhasil dihapus permanen", hapusMenuRes.status === 200, String(hapusMenuRes.status));
+const katalogSetelahHapusMenu = await json("/api/order/menu/tersedia");
+cek("menu terhapus tidak muncul di katalog", !katalogSetelahHapusMenu.data?.menu?.some((m) => m.id === menuDrafId));
+const ulangHapusMenu = await json(`/api/order/menu?id=${menuDrafId}`, "DELETE");
+cek("menu yang sudah dihapus tidak bisa dihapus lagi", ulangHapusMenu.status === 400);
+
 // Ganti resep harus MENGGANTI, bukan menambah.
 const r2 = await stok({
   aksi: "resep",
