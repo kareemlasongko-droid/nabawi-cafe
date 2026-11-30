@@ -1009,14 +1009,11 @@ function BagianCatat() {
 function FormPembelian({ bahan, onSelesai }: { bahan: Bahan[]; onSelesai: () => void }) {
   const [supplier, setSupplier] = useState("");
   const [nota, setNota] = useState("");
-  const [baris, setBaris] = useState<{ bahan_id: number; jumlah: string; harga: string }[]>([]);
+  const [baris, setBaris] = useState<{ bahan_id: number; jumlah: string; total_harga: string }[]>([]);
   const [pesan, setPesan] = useState("");
   const [sibuk, setSibuk] = useState(false);
 
-  const total = baris.reduce(
-    (n, b) => n + Math.round((Number(b.jumlah) || 0) * (Number(b.harga) || 0)),
-    0,
-  );
+  const total = baris.reduce((n, b) => n + (Number(b.total_harga) || 0), 0);
 
   const kirim = async () => {
     if (sibuk) return;
@@ -1024,9 +1021,22 @@ function FormPembelian({ bahan, onSelesai }: { bahan: Bahan[]; onSelesai: () => 
       setPesan("Nama supplier wajib diisi.");
       return;
     }
-    if (baris.length === 0) {
-      setPesan("Tambahkan minimal satu bahan.");
+    const barisTerisi = baris.filter((b) => b.jumlah.trim() !== "" || b.total_harga.trim() !== "");
+    if (barisTerisi.length === 0) {
+      setPesan("Tambahkan minimal satu bahan beserta jumlah dan total harganya.");
       return;
+    }
+    for (const b of barisTerisi) {
+      const jumlah = Number(b.jumlah);
+      const totalHarga = Number(b.total_harga);
+      if (!Number.isFinite(jumlah) || jumlah <= 0) {
+        setPesan("Jumlah pembelian harus lebih dari 0 dan memakai satuan bahan.");
+        return;
+      }
+      if (b.total_harga.trim() === "" || !Number.isInteger(totalHarga) || totalHarga < 0) {
+        setPesan("Total harga tiap bahan wajib diisi dalam rupiah bulat dan tidak boleh negatif.");
+        return;
+      }
     }
     setSibuk(true);
     setPesan("");
@@ -1038,10 +1048,10 @@ function FormPembelian({ bahan, onSelesai }: { bahan: Bahan[]; onSelesai: () => 
           aksi: "pembelian",
           supplier,
           no_nota: nota,
-          item: baris.map((b) => ({
+          item: barisTerisi.map((b) => ({
             bahan_id: b.bahan_id,
             jumlah: Number(b.jumlah),
-            harga_satuan: Number(b.harga),
+            total_harga: Number(b.total_harga),
           })),
           oleh: "admin",
         }),
@@ -1069,6 +1079,10 @@ function FormPembelian({ bahan, onSelesai }: { bahan: Bahan[]; onSelesai: () => 
         <Isian label="Supplier" nilai={supplier} ubah={setSupplier} tempat="Pasar Induk" />
         <Isian label="No. nota (opsional)" nilai={nota} ubah={setNota} tempat="INV-0123" />
       </div>
+      <p className="mt-2 text-[0.6875rem] leading-snug text-tinta-500">
+        Masukkan jumlah dalam satuan bahan (gram, ml, pcs, dan sebagainya) serta total yang dibayar.
+        Harga per satuan dihitung otomatis.
+      </p>
 
       <div className="mt-2 grid gap-1.5">
 {/*
@@ -1076,11 +1090,10 @@ function FormPembelian({ bahan, onSelesai }: { bahan: Bahan[]; onSelesai: () => 
 
           Empat isian dalam satu baris di layar 360px: pilihan bahan
           menyusut sampai namanya terpotong ("Biji Kopi Arab…"),
-          sedangkan kolom jumlah dan harga tinggal ~56px — cukup untuk
-          "250", tidak cukup untuk "250000" yang harus digulir di dalam
-          kotak kecil.
+          sedangkan kolom jumlah dan total harga tinggal ~56px — terlalu
+          sempit untuk total nota yang nilainya bisa besar.
 
-          Di ponsel: bahan selebar baris, lalu jumlah · harga · hapus di
+          Di ponsel: bahan selebar baris, lalu jumlah · total harga · hapus di
           baris kedua. Di layar lebar tetap satu baris seperti semula,
           karena di sana keempatnya memang muat.
         */}
@@ -1105,17 +1118,19 @@ function FormPembelian({ bahan, onSelesai }: { bahan: Bahan[]; onSelesai: () => 
                 setBaris((l) => l.map((x, k) => (k === i ? { ...x, jumlah: e.target.value } : x)))
               }
               inputMode="decimal"
-              placeholder="jml"
+              placeholder="jumlah"
+              aria-label={`Jumlah dalam ${bahan.find((x) => x.id === b.bahan_id)?.satuan ?? "satuan bahan"}`}
               className="h-11 w-20 flex-1 rounded-[0.5rem] border border-bersih-200 px-2 text-right text-[0.875rem] tabular-nums outline-none sm:h-8 sm:w-14 sm:flex-none sm:px-1.5 sm:text-[0.75rem]"
             />
             <input
-              value={b.harga}
+              value={b.total_harga}
               onChange={(e) =>
-                setBaris((l) => l.map((x, k) => (k === i ? { ...x, harga: e.target.value } : x)))
+                setBaris((l) => l.map((x, k) => (k === i ? { ...x, total_harga: e.target.value } : x)))
               }
               inputMode="numeric"
-              placeholder="harga"
-              className="h-11 sm:h-8 w-16 shrink-0 rounded-[0.5rem] border border-bersih-200 px-1.5 text-right text-[0.75rem] tabular-nums outline-none"
+              placeholder="total Rp"
+              aria-label={`Total harga untuk ${bahan.find((x) => x.id === b.bahan_id)?.nama ?? "bahan"}`}
+              className="h-11 w-28 shrink-0 rounded-[0.5rem] border border-bersih-200 px-2 text-right text-[0.75rem] tabular-nums outline-none sm:h-8 sm:w-24"
             />
             <button
               type="button"
@@ -1125,13 +1140,19 @@ function FormPembelian({ bahan, onSelesai }: { bahan: Bahan[]; onSelesai: () => 
             >
               ×
             </button>
+            {Number(b.jumlah) > 0 && b.total_harga.trim() !== "" && Number.isFinite(Number(b.total_harga)) && (
+              <p className="w-full text-right text-[0.625rem] tabular-nums text-tinta-500">
+                Harga satuan ≈ {rupiah(Math.round(Number(b.total_harga) / Number(b.jumlah)))}/
+                {bahan.find((x) => x.id === b.bahan_id)?.satuan ?? "satuan"}
+              </p>
+            )}
           </div>
         ))}
       </div>
 
       <button
         type="button"
-        onClick={() => setBaris((l) => [...l, { bahan_id: bahan[0]?.id ?? 0, jumlah: "", harga: "" }])}
+        onClick={() => setBaris((l) => [...l, { bahan_id: bahan[0]?.id ?? 0, jumlah: "", total_harga: "" }])}
         className="mt-1.5 h-11 sm:h-11 w-full sm:h-8 rounded-[0.5rem] border border-dashed border-bersih-200 text-[0.8125rem] font-bold text-tinta-700"
       >
         + Bahan
@@ -1139,7 +1160,7 @@ function FormPembelian({ bahan, onSelesai }: { bahan: Bahan[]; onSelesai: () => 
 
       <div className="mt-2 flex items-baseline justify-between">
         <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
-          Total
+          Total nota
         </span>
         <span className="text-[0.9375rem] font-extrabold tabular-nums text-tinta-900">
           {rupiah(total)}

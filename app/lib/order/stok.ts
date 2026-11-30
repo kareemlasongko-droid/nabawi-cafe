@@ -450,7 +450,14 @@ export type PembelianItem = {
 export async function catatPembelian(masuk: {
   supplier: string;
   no_nota?: string;
-  item: { bahan_id: number; jumlah: number; harga_satuan: number }[];
+  item: {
+    bahan_id: number;
+    jumlah: number;
+    /** Bentuk baru: total yang dibayar untuk jumlah ini. */
+    total_harga?: number;
+    /** Kompatibilitas dengan klien lama yang mengirim harga per satuan. */
+    harga_satuan?: number;
+  }[];
   dibayar?: boolean;
   catatan?: string;
   oleh: string;
@@ -458,15 +465,43 @@ export async function catatPembelian(masuk: {
 }): Promise<Hasil<{ pembelian: Pembelian; diperbarui: number }>> {
   const supplier = masuk.supplier.trim();
   if (!supplier) return { ok: false, pesan: "Nama supplier wajib diisi." };
-  const item = masuk.item.filter((i) => Number(i.jumlah) > 0);
+  const item = masuk.item
+    .filter((i) => Number(i.jumlah) > 0)
+    .map((i) => {
+      const jumlah = Number(i.jumlah);
+      if (i.total_harga !== undefined) {
+        const total_harga = Number(i.total_harga);
+        return {
+          bahan_id: i.bahan_id,
+          jumlah,
+          // Harga satuan pada database berupa rupiah bulat; nilai total
+          // nota tetap disimpan persis pada dokumen dan gerakan stok.
+          harga_satuan: rp(total_harga / jumlah),
+          total_harga: rp(total_harga),
+        };
+      }
+      const harga_satuan = Number(i.harga_satuan);
+      return {
+        bahan_id: i.bahan_id,
+        jumlah,
+        harga_satuan,
+        total_harga: rp(jumlah * harga_satuan),
+      };
+    });
   if (item.length === 0) return { ok: false, pesan: "Pembelian harus berisi minimal satu bahan." };
   for (const i of item) {
+    if (!Number.isFinite(i.jumlah) || i.jumlah <= 0) {
+      return { ok: false, pesan: "Jumlah pembelian tidak sah." };
+    }
+    if (!Number.isFinite(i.total_harga) || i.total_harga < 0) {
+      return { ok: false, pesan: "Total harga pembelian tidak sah." };
+    }
     if (!Number.isFinite(i.harga_satuan) || i.harga_satuan < 0) {
       return { ok: false, pesan: "Harga satuan tidak sah." };
     }
   }
 
-  const total = item.reduce((n, i) => n + rp(Number(i.jumlah) * i.harga_satuan), 0);
+  const total = item.reduce((n, i) => n + i.total_harga, 0);
   const nomor = `BLI-${Date.now().toString(36).toUpperCase()}`;
 
   const dok = await db<Pembelian[]>("pembelian", {
@@ -524,7 +559,7 @@ export async function catatPembelian(masuk: {
   for (const i of item) {
     const k = perBahan.get(i.bahan_id) ?? { jumlah: 0, nilai: 0 };
     k.jumlah += Number(i.jumlah);
-    k.nilai += rp(Number(i.jumlah) * i.harga_satuan);
+    k.nilai += i.total_harga;
     perBahan.set(i.bahan_id, k);
   }
 

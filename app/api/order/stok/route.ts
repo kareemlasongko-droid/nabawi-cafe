@@ -201,7 +201,9 @@ export async function POST(req: Request) {
             return {
               bahan_id: Number(o.bahan_id),
               jumlah: Number(o.jumlah),
-              harga_satuan: Number(o.harga_satuan),
+              ...(o.total_harga !== undefined
+                ? { total_harga: Number(o.total_harga) }
+                : { harga_satuan: Number(o.harga_satuan) }),
             };
           }),
         });
