@@ -263,7 +263,7 @@ function BagianBahan() {
       )}
 
       {bahan && bahan.length > 0 && (
-        <section className="rounded-[0.875rem] bg-bersih-0 p-2.5 shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)]">
+        <section className="w-full min-w-0 rounded-[0.875rem] bg-bersih-0 p-2.5 shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)]">
           <label className="relative block">
             <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-tinta-500" aria-hidden="true">⌕</span>
             <span className="sr-only">Cari bahan</span>
@@ -279,7 +279,7 @@ function BagianBahan() {
             />
           </label>
 
-          <div role="group" aria-label="Saring bahan berdasarkan kategori" className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div role="group" aria-label="Saring bahan berdasarkan kategori" className="mt-2 flex w-full min-w-0 max-w-full gap-1.5 overflow-x-auto overscroll-x-contain pb-0.5 touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <button
               type="button"
               onClick={() => setKategoriSaring("semua")}
