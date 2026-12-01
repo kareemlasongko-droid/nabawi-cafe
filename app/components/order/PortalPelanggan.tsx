@@ -1271,14 +1271,12 @@ export function PortalPelanggan({
 
       {/*
         ── NAVIGASI BAWAH ────────────────────────────────────────────────
-        Empat tab seperti acuan. Yang benar-benar berfungsi hari ini hanya
-        "Beranda" dan "Pesanan"; "Promo" dan "Akun" DIMATIKAN (bukan
-        disembunyikan) dengan label "segera" supaya tidak menjadi tombol
-        mati yang membingungkan. Menampilkan tab yang tidak melakukan apa
-        pun lebih buruk daripada tidak menampilkannya.
+        Tab "Akun" membuka halaman profil pelanggan dengan nomor WhatsApp,
+        pesanan aktif, riwayat, invoice, dan tombol keluar. "Promo" masih
+        dinonaktifkan sampai fitur tersebut benar-benar tersedia.
 
-        Tab "Pesanan" membuka panel riwayat yang sudah ada — jadi nav ini
-        menggantikan tombol "Riwayat pesanan" yang dulu mengambang.
+        Tab "Pesanan" membuka panel riwayat ringkas di halaman menu; tab
+        "Akun" membuka halaman profil penuh.
       */}
       <nav
         aria-label="Navigasi utama"
@@ -1306,22 +1304,26 @@ export function PortalPelanggan({
               </button>
             </li>
           ))}
-          {[
-            { kunci: "promo", label: "Promo", Ikon: IkonPromo },
-            { kunci: "akun", label: "Akun", Ikon: IkonAkun },
-          ].map(({ kunci, label, Ikon }) => (
-            <li key={kunci} className="flex-1">
-              <span
-                aria-disabled="true"
-                title={`${label} — segera hadir`}
-                className="flex w-full cursor-default flex-col items-center gap-1 py-1.5 text-[0.625rem] font-bold text-tinta-500/45"
-              >
-                <Ikon className="size-5" />
-                {label}
-                <span className="sr-only">(segera hadir)</span>
-              </span>
-            </li>
-          ))}
+          <li className="flex-1">
+            <span
+              aria-disabled="true"
+              title="Promo — segera hadir"
+              className="flex w-full cursor-default flex-col items-center gap-1 py-1.5 text-[0.625rem] font-bold text-tinta-500/45"
+            >
+              <IkonPromo className="size-5" />
+              Promo
+              <span className="sr-only">(segera hadir)</span>
+            </span>
+          </li>
+          <li className="flex-1">
+            <a
+              href={`/order/profil?meja=${encodeURIComponent(mejaNomor)}`}
+              className="flex w-full flex-col items-center gap-1 rounded-[0.625rem] py-1.5 text-[0.625rem] font-bold text-tinta-500 transition hover:text-forest-900"
+            >
+              <IkonAkun className="size-5" />
+              Akun
+            </a>
+          </li>
         </ul>
       </nav>
 
