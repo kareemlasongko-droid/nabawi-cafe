@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PortalDapur } from "../../components/order/PortalDapur";
+import { pastikanPeranHalaman } from "../../lib/order/portal-page-auth";
 
 export const metadata: Metadata = {
   title: "Dapur & Bar — Nabawi Cafe",
@@ -13,6 +14,7 @@ export default async function HalamanDapur({
 }: {
   searchParams: Promise<{ layar?: string | string[] }>;
 }) {
+  await pastikanPeranHalaman(["dapur", "superadmin"], "/order/dapur");
   const params = await searchParams;
   return <PortalDapur layarAwal={params.layar === "menu" ? "menu" : "antrean"} />;
 }

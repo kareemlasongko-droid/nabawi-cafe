@@ -6,6 +6,7 @@
  * satu langkah, dan pesanan yang sudah selesai tidak bisa diubah lagi.
  */
 import { NextResponse } from "next/server";
+import { wajibStaf } from "@/app/lib/order/portal-auth";
 import { ubahStatus } from "@/app/lib/order/data";
 import { punyaKunciServer } from "@/app/lib/order/db";
 import { pesanModeContoh, statusModeContoh } from "@/app/lib/order/mode-contoh";
@@ -48,6 +49,15 @@ export async function PATCH(req: Request) {
     );
   }
 
+  const akses = await wajibStaf(req, ["kasir", "dapur", "pelayan", "admin", "superadmin"]);
+  if (!akses.ok) return akses.respons;
+  const peranYangBoleh = ke === "diantar" ? ["pelayan", "superadmin"]
+    : ke === "diproses" || ke === "siap" ? ["dapur", "superadmin"]
+    : ke === "diterima" || ke === "ditolak" || ke === "dibatalkan" ? ["kasir", "superadmin"] : [];
+  if (!peranYangBoleh.includes(akses.staf.peran)) {
+    return NextResponse.json({ pesan: "Role akun tidak diizinkan melakukan transisi status ini." }, { status: 403 });
+  }
+
   /*
     Status pesanan HARUS berpindah di database.
 
@@ -66,7 +76,7 @@ export async function PATCH(req: Request) {
 
   const hasil = await ubahStatus(id, ke, {
     alasan: badan.alasan,
-    oleh: badan.oleh ?? "internal",
+    oleh: akses.staf.nama,
   });
   if (!hasil.ok) return NextResponse.json({ pesan: hasil.pesan }, { status: 400 });
 

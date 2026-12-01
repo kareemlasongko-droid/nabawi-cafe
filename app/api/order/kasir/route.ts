@@ -8,6 +8,7 @@
  * POST : aksi kecil (bayar tunai, ketersediaan menu).
  */
 import { NextResponse } from "next/server";
+import { wajibStaf } from "@/app/lib/order/portal-auth";
 import {
   ambilAturan,
   ambilItemTagihan,
@@ -29,7 +30,9 @@ import { urutNomorMeja, type Meja, type Pesanan, type Tagihan } from "@/app/lib/
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: Request) {
+  const akses = await wajibStaf(req, ["kasir", "superadmin"]);
+  if (!akses.ok) return akses.respons;
   const mode = await statusModeContoh(punyaKunciServer());
 
   /*
@@ -239,6 +242,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ pesan: "Isi permintaan tidak terbaca." }, { status: 400 });
   }
 
+  const akses = await wajibStaf(req, ["kasir", "dapur", "admin", "superadmin"]);
+  if (!akses.ok) return akses.respons;
+
   /*
     K-08 / D-07 — tandai menu habis atau tersedia lagi.
 
@@ -287,7 +293,7 @@ export async function POST(req: Request) {
     await db("log_perubahan", {
       method: "POST",
       body: {
-        siapa: badan.oleh ?? "internal",
+        siapa: akses.staf.nama,
         aksi: badan.tersedia ? "menu_tersedia" : "menu_habis",
         entitas: "menu",
         entitas_id: String(id),
@@ -317,6 +323,9 @@ export async function POST(req: Request) {
     Bisa dimatikan pemilik lewat `pengaturan` → `bayar_tunai_kasir = off`.
   */
   if (badan.aksi === "bayar_tunai") {
+    if (!["kasir", "superadmin"].includes(akses.staf.peran)) {
+      return NextResponse.json({ pesan: "Hanya kasir yang dapat mencatat pembayaran tunai." }, { status: 403 });
+    }
     if (!punyaKunciServer()) {
       return NextResponse.json(
         {
@@ -349,7 +358,7 @@ export async function POST(req: Request) {
       pesanan_id: pesananId,
       diterima,
       uang_pas: uangPas,
-      kasir: String(badan.oleh ?? "kasir").slice(0, 40),
+      kasir: akses.staf.nama.slice(0, 40),
     });
     if (!hasil.ok) return NextResponse.json({ pesan: hasil.pesan }, { status: 400 });
 

@@ -7,6 +7,7 @@
  * bagian 15: selisih kas Rp0).
  */
 import { NextResponse } from "next/server";
+import { wajibStaf } from "@/app/lib/order/portal-auth";
 import { catatPembayaran } from "@/app/lib/order/data";
 import { pembayaranCukup } from "@/app/lib/order/aturan";
 import { punyaKunciServer, db } from "@/app/lib/order/db";
@@ -18,6 +19,8 @@ export const dynamic = "force-dynamic";
 const METODE: MetodeBayar[] = ["tunai", "qris_kasir", "kartu"];
 
 export async function POST(req: Request) {
+  const akses = await wajibStaf(req, ["kasir", "superadmin"]);
+  if (!akses.ok) return akses.respons;
   let badan: { tagihan_id?: number; metode?: string; diterima?: number; kasir?: string };
   try {
     badan = await req.json();
@@ -28,7 +31,7 @@ export async function POST(req: Request) {
   const id = Number(badan.tagihan_id);
   const metode = badan.metode as MetodeBayar;
   const diterima = Math.round(Number(badan.diterima));
-  const kasir = String(badan.kasir ?? "kasir").slice(0, 40);
+  const kasir = akses.staf.nama.slice(0, 40);
 
   if (!Number.isFinite(id) || id <= 0) {
     return NextResponse.json({ pesan: "Tagihan tidak sah." }, { status: 400 });

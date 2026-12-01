@@ -21,6 +21,7 @@
  * tetap tertutup kalau kode ini salah.
  */
 import { NextResponse } from "next/server";
+import { wajibStaf } from "@/app/lib/order/portal-auth";
 import { PESAN_ENV_KOSONG, punyaEnvBaca, punyaKunciServer } from "@/app/lib/order/db";
 import {
   buatBahan,
@@ -45,6 +46,8 @@ const PESAN_KUNCI =
   "Kunci server database belum dipasang, jadi data stok tidak bisa diubah.";
 
 export async function GET(req: Request) {
+  const akses = await wajibStaf(req, ["admin", "superadmin"]);
+  if (!akses.ok) return akses.respons;
   if (!punyaEnvBaca()) {
     return NextResponse.json({ pesan: PESAN_ENV_KOSONG, kode: "env" }, { status: 503 });
   }
@@ -139,6 +142,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const akses = await wajibStaf(req, ["admin", "superadmin"]);
+  if (!akses.ok) return akses.respons;
   if (!punyaEnvBaca()) {
     return NextResponse.json({ pesan: PESAN_ENV_KOSONG, kode: "env" }, { status: 503 });
   }
@@ -154,7 +159,7 @@ export async function POST(req: Request) {
   }
 
   const aksi = String(b.aksi ?? "");
-  const oleh = String(b.oleh ?? "admin").slice(0, 60) || "admin";
+  const oleh = akses.staf.nama.slice(0, 60);
 
   try {
     switch (aksi) {

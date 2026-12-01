@@ -188,6 +188,11 @@ for (const nama of [
   "pembayaran",
   "pengaturan",
   "log_perubahan",
+  "staf_order",
+  "sesi_staf_order",
+  "otp_pelanggan",
+  "sesi_pelanggan_order",
+  "pelanggan_superadmin",
 ]) {
   tabel[nama] = [];
 }
@@ -300,6 +305,10 @@ const bawaan = {
   indeks parsial `WHERE no_nota <> ''`).
 */
 const UNIK = [
+  ["staf_order", ["whatsapp"]],
+  ["staf_order", ["auth_user_id"]],
+  ["sesi_staf_order", ["token_hash"]],
+  ["sesi_pelanggan_order", ["token_hash"]],
   ["bahan", ["nama"]],
   ["pembelian", ["supplier", "no_nota"]],
   ["hpp_pesanan", ["item_id"]],

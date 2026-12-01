@@ -4,6 +4,7 @@ import { ambilAturan, ambilMenu } from "../../lib/order/data";
 import { ambilMeja } from "../../lib/order/katalog";
 import type { Meja } from "../../lib/order/tipe";
 import { punyaKunciServer } from "../../lib/order/db";
+import { pastikanPeranHalaman } from "../../lib/order/portal-page-auth";
 
 export const metadata: Metadata = {
   title: "Admin menu — Nabawi Cafe",
@@ -21,6 +22,7 @@ export const dynamic = "force-dynamic";
  * berarti siapa pun bisa mengubah harga.
  */
 export default async function HalamanAdmin() {
+  await pastikanPeranHalaman(["admin", "superadmin"], "/order/admin");
   const [menuRes, aturan, mejaRes] = await Promise.all([
     ambilMenu(),
     ambilAturan(),

@@ -19,6 +19,7 @@ import { ambilBatasBayarMenit } from "@/app/lib/order/katalog";
 import { ambilJamBuka } from "@/app/lib/order/jam-buka";
 import { punyaKunciServer } from "@/app/lib/order/db";
 import { pesanModeContoh, statusModeContoh } from "@/app/lib/order/mode-contoh";
+import { cookieAman, normalisasiWhatsapp, pelangganDariRequest } from "@/app/lib/order/portal-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,7 @@ function terlaluSering(sesi: string): boolean {
 }
 
 export async function POST(req: Request) {
+  if (!cookieAman(req)) return NextResponse.json({ pesan: "Asal permintaan tidak sah." }, { status: 403 });
   let badan: unknown;
   try {
     badan = await req.json();
@@ -69,6 +71,11 @@ export async function POST(req: Request) {
   // 2. Validasi
   const v = validasiPesananMasuk(badan);
   if (!v.ok) return NextResponse.json({ pesan: v.pesan }, { status: 400 });
+  const pelanggan = await pelangganDariRequest(req);
+  if (!pelanggan) return NextResponse.json({ pesan: "Verifikasi WhatsApp pelanggan diperlukan." }, { status: 401 });
+  if (normalisasiWhatsapp(v.bersih.no_wa) !== pelanggan.whatsapp) {
+    return NextResponse.json({ pesan: "Nomor WhatsApp pesanan harus sama dengan nomor yang diverifikasi." }, { status: 403 });
+  }
 
   // Batas laju
   if (terlaluSering(v.bersih.sesi)) {
@@ -106,20 +113,20 @@ export async function POST(req: Request) {
   }
 
   const batasBayarMenit = await ambilBatasBayarMenit();
-  const hasil = await buatPesanan({ ...v.bersih, batasBayarMenit });
+  const hasil = await buatPesanan({ ...v.bersih, no_wa: pelanggan.whatsapp, batasBayarMenit });
   if (!hasil.ok) return NextResponse.json({ pesan: hasil.pesan }, { status: 400 });
 
   return NextResponse.json(hasil.data);
 }
 
 /**
- * GET /api/order/pesanan?sesi=... — status pesanan untuk halaman pelanggan.
- * Hanya mengembalikan pesanan milik sesi itu, jadi perangkat tidak bisa
- * mengintip pesanan meja lain hanya dengan menebak nomor.
+ * GET /api/order/pesanan?sesi=... — pesanan pelanggan untuk portal.
+ * Login sementara mengaitkan riwayat ke nomor WhatsApp, sehingga pesanan
+ * nomor tersebut tetap muncul meski pelanggan berganti perangkat atau sesi.
  */
 export async function GET(req: Request) {
-  const sesi = new URL(req.url).searchParams.get("sesi") ?? "";
-  if (!sesi) return NextResponse.json({ pesanan: [] });
+  const pelanggan = await pelangganDariRequest(req);
+  if (!pelanggan) return NextResponse.json({ pesan: "Login WhatsApp diperlukan.", pesanan: [] }, { status: 401 });
 
   if (!punyaKunciServer()) {
     /*
@@ -133,6 +140,7 @@ export async function GET(req: Request) {
   const res = await db<
     {
       id: number;
+      sesi_id: string;
       nomor: string;
       status: string;
       created_at: string;
@@ -148,17 +156,7 @@ export async function GET(req: Request) {
       sebenarnya belum dibayar — dan tamu menunggu makanan yang belum
       pernah masuk dapur.
     */
-    q: `select=id,nomor,status,created_at,total_item,status_bayar,kedaluwarsa_at,tagihan_id&sesi_id=eq.${encodeURIComponent(
-      sesi
-    )}&order=created_at.desc&limit=10`,
-    /*
-      Header ini WAJIB, bukan hiasan. Policy RLS pesanan_baca_sesi berbunyi
-      "sesi_id = header x-sesi-order". Tanpa header, PostgREST menerima
-      permintaan yang sah tetapi RLS mengembalikan nol baris — tamu melihat
-      "belum ada pesanan" padahal pesanannya tersimpan. Tidak terdeteksi di
-      mode demo karena demo memfilter sendiri di memori.
-    */
-    headers: { "x-sesi-order": sesi },
+    q: `select=id,sesi_id,nomor,status,created_at,total_item,status_bayar,kedaluwarsa_at,tagihan_id&no_wa=eq.${encodeURIComponent(pelanggan.whatsapp)}&order=created_at.desc&limit=40`,
   });
 
   if (!res.ok) return NextResponse.json({ pesan: res.pesan, pesanan: [] }, { status: 200 });

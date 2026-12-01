@@ -6,6 +6,7 @@
  * supaya pesanan iseng dari QR tidak pernah sampai ke dapur.
  */
 import { NextResponse } from "next/server";
+import { wajibStaf } from "@/app/lib/order/portal-auth";
 import { ambilMenu, ambilPesananAktif, ambilAturan } from "@/app/lib/order/data";
 import { db, PESAN_ENV_KOSONG, punyaEnvBaca, punyaKunciServer } from "@/app/lib/order/db";
 import { bacaPilihan } from "@/app/lib/order/aturan";
@@ -14,7 +15,9 @@ import { pesanModeContoh, statusModeContoh } from "@/app/lib/order/mode-contoh";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: Request) {
+  const akses = await wajibStaf(req, ["dapur", "superadmin"]);
+  if (!akses.ok) return akses.respons;
   // Ambang waktu warna diambil dari pengaturan, tidak ditulis di kode (PRD D-05).
   let kuning = 10;
   let merah = 15;
@@ -128,6 +131,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ pesan: "Isi permintaan tidak terbaca." }, { status: 400 });
   }
 
+  const akses = await wajibStaf(req, ["dapur", "admin", "superadmin"]);
+  if (!akses.ok) return akses.respons;
   if (badan.aksi !== "set_tersedia") {
     return NextResponse.json({ pesan: "Aksi tidak dikenal." }, { status: 400 });
   }
@@ -169,7 +174,7 @@ export async function POST(req: Request) {
   await db("log_perubahan", {
     method: "POST",
     body: {
-      siapa: badan.oleh ?? "dapur",
+      siapa: akses.staf.nama,
       aksi: badan.tersedia ? "menu_tersedia" : "menu_habis",
       entitas: "menu",
       entitas_id: String(id),

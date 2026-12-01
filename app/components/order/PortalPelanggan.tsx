@@ -70,6 +70,7 @@ type Baris = {
 
 type StatusPesananPelanggan = {
   id: number;
+  sesi_id: string;
   nomor: string;
   status: string;
   created_at: string;
@@ -144,6 +145,7 @@ const LABEL: Record<string, { judul: string; detail: string }> = {
 export function PortalPelanggan({
   mejaNomor,
   mejaArea,
+  whatsapp,
   kategori,
   menu,
   aturan,
@@ -155,6 +157,7 @@ export function PortalPelanggan({
 }: {
   mejaNomor: string;
   mejaArea: string;
+  whatsapp: string;
   kategori: KategoriMenu[];
   menu: Menu[];
   aturan: AturanBiaya;
@@ -203,7 +206,7 @@ export function PortalPelanggan({
   */
   const [pilihUntuk, setPilihUntuk] = useState<Menu | null>(null);
   const [nama, setNama] = useState("");
-  const [noWa, setNoWa] = useState("");
+  const [noWa] = useState(whatsapp);
   /** Urutan checkout: 'keranjang' → 'data' → 'bayar'. */
   const [langkah, setLangkah] = useState<"keranjang" | "data">("keranjang");
   /** Pesanan yang baru dibuat dan menunggu dibayar. */
@@ -960,7 +963,7 @@ export function PortalPelanggan({
             </h2>
             <div className="space-y-2">
               {pesananAktif.map((p) => (
-                <KartuPesanan key={p.id} pesanan={p} sesi={sesi} />
+                <KartuPesanan key={p.id} pesanan={p} sesi={p.sesi_id} />
               ))}
             </div>
           </section>
@@ -994,7 +997,7 @@ export function PortalPelanggan({
             {riwayatBuka && (
               <div className="mt-2 space-y-2">
                 {pesananLama.map((p) => (
-                  <KartuPesanan key={p.id} pesanan={p} sesi={sesi} />
+                  <KartuPesanan key={p.id} pesanan={p} sesi={p.sesi_id} />
                 ))}
               </div>
             )}
@@ -1521,16 +1524,15 @@ export function PortalPelanggan({
                     <input
                       id="no-wa"
                       value={noWa}
-                      onChange={(e) => setNoWa(e.target.value)}
+                      readOnly
                       inputMode="tel"
                       autoComplete="tel"
                       maxLength={20}
-                      placeholder="0812 3456 7890"
+                      aria-describedby="no-wa-hint"
                       className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-100 px-3 text-[0.8125rem] text-tinta-900 outline-none placeholder:text-tinta-500/70 focus:border-forest-700"
                     />
-                    <p className="mt-1 text-[0.6875rem] leading-snug text-tinta-500">
-                      Dipakai kasir untuk menghubungi Anda bila ada yang perlu dikonfirmasi.
-                      Tidak untuk promosi.
+                    <p id="no-wa-hint" className="mt-1 text-[0.6875rem] leading-snug text-tinta-500">
+                      Nomor ini sudah diverifikasi melalui kode WhatsApp dan dipakai kasir untuk menghubungi Anda bila perlu. Tidak untuk promosi.
                     </p>
                   </div>
                 </div>
