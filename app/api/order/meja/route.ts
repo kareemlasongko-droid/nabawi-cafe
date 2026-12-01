@@ -15,6 +15,7 @@
  * dikembalikan hanya nomor dan area — bukan id internal.
  */
 import { NextResponse } from "next/server";
+import { wajibStaf } from "@/app/lib/order/portal-auth";
 import { ambilMeja } from "@/app/lib/order/katalog";
 import { db, punyaKunciServer } from "@/app/lib/order/db";
 
@@ -51,6 +52,8 @@ export async function GET() {
 
 /** Ubah nama/nomor meja; QR pelanggan memakai nilai yang sama. */
 export async function PATCH(req: Request) {
+  const akses = await wajibStaf(req, ["admin", "superadmin"]);
+  if (!akses.ok) return akses.respons;
   if (!punyaKunciServer()) {
     return NextResponse.json({ pesan: "Kunci server database belum dipasang, jadi meja tidak bisa diubah." }, { status: 503 });
   }
@@ -94,7 +97,7 @@ export async function PATCH(req: Request) {
   await db("log_perubahan", {
     method: "POST",
     body: {
-      siapa: "admin",
+      siapa: akses.staf.nama,
       aksi: "ubah_nama_meja",
       entitas: "meja",
       entitas_id: String(id),

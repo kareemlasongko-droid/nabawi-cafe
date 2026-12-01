@@ -1,5 +1,6 @@
 /** PATCH /api/order/biaya — simpan pajak, layanan, dan pembulatan. */
 import { NextResponse } from "next/server";
+import { wajibStaf } from "@/app/lib/order/portal-auth";
 import { db, punyaKunciServer } from "@/app/lib/order/db";
 import type { AturanBiaya } from "@/app/lib/order/aturan";
 
@@ -8,6 +9,8 @@ export const dynamic = "force-dynamic";
 const KEYS = ["pajak_persen", "layanan_persen", "layanan_rp", "pembulatan"] as const;
 
 export async function PATCH(req: Request) {
+  const akses = await wajibStaf(req, ["admin", "superadmin"]);
+  if (!akses.ok) return akses.respons;
   if (!punyaKunciServer()) {
     return NextResponse.json({ pesan: "Kunci server database belum dipasang, jadi biaya tidak bisa diubah." }, { status: 503 });
   }
@@ -72,7 +75,7 @@ export async function PATCH(req: Request) {
   await db("log_perubahan", {
     method: "POST",
     body: {
-      siapa: "admin",
+      siapa: akses.staf.nama,
       aksi: "ubah_biaya",
       entitas: "pengaturan",
       entitas_id: "aturan_biaya",

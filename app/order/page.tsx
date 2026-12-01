@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { PortalPelanggan } from "../components/order/PortalPelanggan";
+import { LoginPelanggan } from "../components/order/LoginPelanggan";
+import { pelangganDariServer } from "../lib/order/portal-auth";
 import { cekBuka } from "../lib/order/aturan";
 import { ambilJamBuka } from "../lib/order/jam-buka";
 import { ambilAturan, ambilMenuDijual, ambilMeja } from "../lib/order/data";
@@ -115,6 +117,8 @@ export default async function HalamanOrder({
   }
 
   const meja = hasilMeja.data as Meja;
+  const pelanggan = await pelangganDariServer();
+  if (!pelanggan) return <LoginPelanggan meja={meja.nomor} />;
 
   /*
     BEDAKAN dua sebab kegagalan, jangan digabung.
@@ -166,6 +170,7 @@ export default async function HalamanOrder({
     <PortalPelanggan
       mejaNomor={meja.nomor}
       mejaArea={meja.area}
+      whatsapp={pelanggan.whatsapp}
       kategori={data.kategori}
       menu={data.menu}
       aturan={aturan}

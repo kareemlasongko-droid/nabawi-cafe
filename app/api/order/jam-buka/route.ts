@@ -16,6 +16,7 @@
  * yang SEDANG BERLAKU beserta catatan bila nilai tersimpan tidak terbaca.
  */
 import { NextResponse } from "next/server";
+import { wajibStaf } from "@/app/lib/order/portal-auth";
 import { db, punyaEnvBaca, punyaKunciServer, PESAN_ENV_KOSONG } from "@/app/lib/order/db";
 import { ambilJamBuka, bacaJamMingguan, CONTOH_24_JAM } from "@/app/lib/order/jam-buka";
 
@@ -40,6 +41,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const akses = await wajibStaf(req, ["admin", "superadmin"]);
+  if (!akses.ok) return akses.respons;
   if (!punyaKunciServer()) {
     return NextResponse.json({ pesan: PESAN_ENV_KOSONG }, { status: 503 });
   }
@@ -104,7 +107,7 @@ export async function POST(req: Request) {
   await db("log_perubahan", {
     method: "POST",
     body: {
-      siapa: "admin",
+      siapa: akses.staf.nama,
       aksi: "ubah_jam_buka",
       entitas: "pengaturan",
       entitas_id: "jam_mingguan",

@@ -15,12 +15,15 @@
  * kontrol yang tidak dipakai siapa pun dan bisa salah ditekan.
  */
 import { NextResponse } from "next/server";
+import { wajibStaf } from "@/app/lib/order/portal-auth";
 import { PESAN_ENV_KOSONG, punyaEnvBaca } from "@/app/lib/order/db";
 import { riwayatPesanan, ringkasanHariIni } from "@/app/lib/order/riwayat";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
+  const akses = await wajibStaf(req, ["kasir", "admin", "superadmin"]);
+  if (!akses.ok) return akses.respons;
   if (!punyaEnvBaca()) {
     return NextResponse.json({ pesan: PESAN_ENV_KOSONG, kode: "env" }, { status: 503 });
   }

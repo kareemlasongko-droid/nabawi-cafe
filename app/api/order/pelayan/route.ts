@@ -6,6 +6,7 @@
  * tersisa hanya daftar antar — satu pekerjaan, satu layar.
  */
 import { NextResponse } from "next/server";
+import { wajibStaf } from "@/app/lib/order/portal-auth";
 import { ambilPesananAktif } from "@/app/lib/order/data";
 import { bacaPilihan } from "@/app/lib/order/aturan";
 import { db, punyaKunciServer } from "@/app/lib/order/db";
@@ -14,7 +15,9 @@ import { pesanModeContoh, statusModeContoh } from "@/app/lib/order/mode-contoh";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: Request) {
+  const akses = await wajibStaf(req, ["pelayan", "superadmin"]);
+  if (!akses.ok) return akses.respons;
   const mode = await statusModeContoh(punyaKunciServer());
 
   /*
