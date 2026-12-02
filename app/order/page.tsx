@@ -5,8 +5,8 @@ import { pelangganDariServer } from "../lib/order/portal-auth";
 import { cekBuka } from "../lib/order/aturan";
 import { ambilJamBuka } from "../lib/order/jam-buka";
 import { ambilAturan, ambilMenuDijual, ambilMeja } from "../lib/order/data";
-import { PESAN_ENV_KOSONG, punyaEnvBaca, punyaKunciServer } from "../lib/order/db";
-import { pesanModeContoh, statusModeContoh } from "../lib/order/mode-contoh";
+import { punyaEnvBaca, punyaKunciServer } from "../lib/order/db";
+import { pesanModeContohPelanggan, statusModeContoh } from "../lib/order/mode-contoh";
 import type { Meja } from "../lib/order/tipe";
 
 export const metadata: Metadata = {
@@ -111,7 +111,6 @@ export default async function HalamanOrder({
             ? `${hasilMeja.pesan} Periksa lagi QR di meja Anda, atau panggil pelayan untuk dibantu.`
             : "Sistem sedang tidak bisa memeriksa nomor meja. Panggil pelayan untuk dibantu mencatat pesanan Anda."
         }
-        teknis={mejaTakAda ? undefined : hasilMeja.pesan}
       />
     );
   }
@@ -136,7 +135,7 @@ export default async function HalamanOrder({
     return (
       <LayarPesan
         judul="Menu belum bisa dimuat"
-        isi={`${PESAN_ENV_KOSONG} Ini urusan pemasangan environment di server, bukan gangguan sementara — silakan panggil pelayan untuk dibantu memesan.`}
+        isi="Pemesanan melalui aplikasi sedang tidak tersedia. Silakan panggil pelayan untuk dibantu memesan."
       />
     );
   }
@@ -178,7 +177,7 @@ export default async function HalamanOrder({
       bukaSekarang={buka.buka}
       alasanTutup={buka.alasan}
       demo={mode.aktif}
-      pesanDemo={pesanModeContoh(mode)}
+      pesanDemo={mode.aktif ? pesanModeContohPelanggan() : ""}
     />
   );
 }
@@ -187,14 +186,11 @@ export default async function HalamanOrder({
 function LayarPesan({
   judul,
   isi,
-  teknis,
   kembaliKe = "/",
   labelKembali = "Kembali ke beranda",
 }: {
   judul: string;
   isi: string;
-  /** Keterangan untuk pemilik/staf; tidak ditampilkan ke tamu biasa. */
-  teknis?: string;
   /** Ke mana tautan bawah mengarah. */
   kembaliKe?: string;
   labelKembali?: string;
@@ -210,14 +206,6 @@ function LayarPesan({
             {judul}
           </h1>
           <p className="mt-2 text-[0.8125rem] leading-relaxed text-ink-700">{isi}</p>
-          {teknis && (
-            /* Kecil dan redup: gunanya untuk staf yang melapor ke pemilik,
-               bukan untuk tamu. Menaruhnya besar akan mengalihkan perhatian
-               dari satu-satunya hal yang perlu dilakukan tamu: panggil pelayan. */
-            <p className="mt-3 rounded-lg bg-ink-900/5 px-2.5 py-2 text-[0.6875rem] leading-snug text-ink-500">
-              {teknis}
-            </p>
-          )}
           <a
             href={kembaliKe}
             className="mt-4 flex h-11 items-center justify-center rounded-xl border border-ink-900/15 text-[0.8125rem] font-bold text-ink-900"

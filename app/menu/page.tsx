@@ -181,11 +181,8 @@ export default async function HalamanMenu() {
 
   return (
     <main className="flex min-h-dvh justify-center bg-forest-950">
-      {/* Kanvas 440px di tengah.
-
-          `overflow-clip` SENGAJA tidak dipakai: `overflow` apa pun pada
-          leluhur mematikan `position: sticky`, dan baris pil kategori WAJIB
-          menempel. Latar sudah dibatasi max-w + mx-auto. */}
+      {/* Kanvas 440px di tengah. `overflow-clip` SENGAJA tidak dipakai:
+          overflow pada leluhur dapat mematikan sticky sidebar kategori. */}
       <div className="relative isolate w-full max-w-[27.5rem] bg-forest-900 shadow-[0_0_100px_-30px_rgba(0,0,0,0.9)]">
         {/* Latar bertekstur, `fixed` = jendela yang diam saat isi bergeser. */}
         <div className="fixed inset-0 mx-auto w-full max-w-[27.5rem]">
@@ -234,10 +231,8 @@ export default async function HalamanMenu() {
           {/*
             ── PENCARIAN + SARINGAN: SATU BLOK YANG MENEMPEL ────────────
 
-            Kotak cari dan baris pil kategori ditaruh dalam SATU pembungkus
-            sticky. Sebelumnya hanya pilnya yang menempel, jadi begitu tamu
-            menggulir 126 kartu ia kehilangan kotak cari — tepat saat ia
-            paling membutuhkannya (sudah jauh, belum menemukan).
+            Kotak cari tetap menempel di atas; sidebar kategori berada di
+            sebelah daftar produk dan dapat digulir sendiri.
 
             `-mx-5 px-5` membuat latar blur menutup tepi kanvas; tanpa itu
             kartu terlihat menyelip di sela 20px kiri-kanan saat digulir.
@@ -247,9 +242,13 @@ export default async function HalamanMenu() {
               ringkas={ringkas}
               kelompok={kelompok.map((g) => ({ id: g.kategori.id, nama: g.kategori.nama }))}
             />
-            <SaringanKategori kategori={data.kategori as KategoriMenu[]} />
           </div>
 
+          <div className="grid min-w-0 grid-cols-[5.5rem_minmax(0,1fr)] gap-2 px-2 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4 sm:px-5">
+            <aside aria-label="Kategori menu" className="min-w-0">
+              <SaringanKategori kategori={data.kategori as KategoriMenu[]} />
+            </aside>
+            <div className="min-w-0">
           {/*
             DAFTAR KARTU — dirender server.
 
@@ -265,7 +264,7 @@ export default async function HalamanMenu() {
                 key={g.kategori.id}
                 id={`kategori-${g.kategori.id}`}
                 data-kat={g.kategori.id}
-                className="px-5 pb-[1.25rem]"
+                className="pb-[1.25rem]"
               >
                 <div className="mb-[0.5rem] flex items-center gap-[0.375rem]">
                   <h2 className="text-[0.8125rem] font-extrabold uppercase tracking-[0.14em] text-cream-50">
@@ -276,7 +275,7 @@ export default async function HalamanMenu() {
                   </span>
                 </div>
 
-                <ul className="grid grid-cols-2 gap-[0.5rem]">
+                <ul className="space-y-2">
                   {g.menu.map((m) => {
                     const pilihan = bacaPilihan(m.pilihan);
                     const Ikon = ikonKategori(m.kategori_id);
@@ -284,13 +283,14 @@ export default async function HalamanMenu() {
                       <li
                         key={m.id}
                         data-menu={m.id}
-                        className="flex flex-col overflow-hidden rounded-[1rem] [contain-intrinsic-size:auto_210px] [content-visibility:auto]"
+                        className="overflow-hidden rounded-[0.875rem] [contain-intrinsic-size:auto_132px] [content-visibility:auto]"
                       >
-                        <article className={["flex h-full flex-col rounded-[1rem]", GAYA.kartu, m.tersedia ? "" : "opacity-75"].join(" ")}>
-                          <div className="relative aspect-square shrink-0 overflow-hidden rounded-t-[1rem] bg-forest-950/10">
+                        <article className={["flex min-w-0 rounded-[0.875rem]", GAYA.kartu, m.tersedia ? "" : "opacity-75"].join(" ")}>
+                          <div className="relative aspect-square w-[5rem] shrink-0 overflow-hidden rounded-l-[0.875rem] bg-forest-950/10 sm:w-28">
                             <div aria-hidden="true" className="grid size-full place-items-center bg-cream-50/10">
                               <Ikon className="size-9 text-cream-50/85" />
                             </div>
+                            {m.foto_url && <img src={m.foto_url} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }} className="absolute inset-0 size-full object-cover" />}
                             {!m.tersedia && (
                               <p className="absolute bottom-[0.25rem] left-[0.25rem] rounded-full bg-forest-950/85 px-[0.4375rem] py-[0.1875rem] text-[0.5rem] font-bold uppercase tracking-[0.08em] text-cream-50">
                                 Habis
@@ -298,7 +298,7 @@ export default async function HalamanMenu() {
                             )}
                           </div>
 
-                          <div className="flex min-w-0 flex-1 flex-col px-[0.75rem] pb-[0.625rem] pt-[0.625rem]">
+                          <div className="flex min-w-0 flex-1 flex-col px-2.5 py-2 sm:px-3 sm:py-2.5">
                             <h3 className={`text-[0.8125rem] font-extrabold leading-[1.2] ${GAYA.teks}`}>
                               {m.rekomendasi === true && (
                                 <>
@@ -369,6 +369,8 @@ export default async function HalamanMenu() {
                 </ul>
               </section>
             ))}
+          </div>
+            </div>
           </div>
 
           {/*

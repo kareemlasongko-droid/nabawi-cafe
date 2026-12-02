@@ -26,9 +26,13 @@ const post=(j,o)=>fetch(BASE+j,{method:"POST",headers:{"Content-Type":"applicati
   */
   // Katalog LENGKAP (harga + daftar pilihan) ada di rute kasir;
   // `/menu/tersedia` hanya membawa status tersedia/habis.
-  const katalog=await fetch(BASE+"/api/order/kasir").then(r=>r.json());
+  const [katalog, tersedia] = await Promise.all([
+    fetch(BASE+"/api/order/kasir").then(r=>r.json()),
+    fetch(BASE+"/api/order/menu/tersedia").then(r=>r.json()),
+  ]);
   const daftar=katalog.menu??[];
-  const berPilihan=daftar.filter(m=>Array.isArray(m.pilihan)&&m.pilihan.length>0);
+  const idJual=new Set((tersedia.menu??[]).filter(m=>m.tersedia).map(m=>m.id));
+  const berPilihan=daftar.filter(m=>idJual.has(m.id)&&Array.isArray(m.pilihan)&&m.pilihan.length>0);
 
   if(berPilihan.length<2){
     cek("ada minimal dua menu ber-pilihan untuk diuji",false,`${berPilihan.length} menu`);
@@ -45,10 +49,12 @@ const post=(j,o)=>fetch(BASE+j,{method:"POST",headers:{"Content-Type":"applicati
   const m1=berPilihan[0], m2=berPilihan[1];
   const o1=pilih(m1), o2=pilih(m2);
   const sesi="pil-"+Date.now();
+  // Nomor unik agar batas laju tidak membuat uji berulang memakai state run lama.
+  const wa="08"+String(Date.now()).slice(-8)+String(Math.floor(Math.random()*10));
 
-  const rb=await post("/api/order/pesanan",{meja:"7",sesi,nama:"Uji Pilihan",no_wa:"081200000002",lewatiJamBuka:true,
+  const rb=await post("/api/order/pesanan",{meja:"7",sesi,nama:"Uji Pilihan",no_wa:wa,lewatiJamBuka:true,
     items:[{menu_id:m1.id,jumlah:1,catatan:null,pilihan:[o1.nama]},{menu_id:m2.id,jumlah:1,catatan:null,pilihan:[o2.nama]}]});
-  cek("pesanan ber-pilihan diterima",rb.status===200,`status ${rb.status}`);
+  cek("pesanan ber-pilihan diterima",rb.status===200,`status ${rb.status}${rb.data?.pesan?` — ${rb.data.pesan}`:""}`);
   const it=rb.data?.items??[];
   cek("dua item tidak saling menimpa",it.length===2,`${it.length} item`);
   cek(`item 1 simpan ${o1.nama}`,JSON.stringify(it[0]?.pilihan)===JSON.stringify([{nama:o1.nama,tambah:o1.tambah??0}]),JSON.stringify(it[0]?.pilihan));
@@ -58,13 +64,13 @@ const post=(j,o)=>fetch(BASE+j,{method:"POST",headers:{"Content-Type":"applicati
   cek("tambahan pilihan masuk harga satuan",it[0]?.harga_satuan===harap1,`Rp${it[0]?.harga_satuan}, harusnya Rp${harap1}`);
   cek("item kedua juga membawa tambahannya",it[1]?.harga_satuan===harap2,`Rp${it[1]?.harga_satuan}, harusnya Rp${harap2}`);
   cek("subtotal = jumlah kedua baris",rb.data?.tagihan?.subtotal===harap1+harap2,`Rp${rb.data?.tagihan?.subtotal}, harusnya Rp${harap1+harap2}`);
-  const salah=await post("/api/order/pesanan",{meja:"7",sesi:sesi+"x",nama:"U",no_wa:"081200000002",lewatiJamBuka:true,
+  const salah=await post("/api/order/pesanan",{meja:"7",sesi:sesi+"x",nama:"U",no_wa:wa,lewatiJamBuka:true,
     items:[{menu_id:3,jumlah:1,catatan:null,pilihan:["Sambal Nuklir"]}]});
   cek("pilihan tidak dikenal ditolak",salah.status===400,`status ${salah.status}`);
-  const objek=await post("/api/order/pesanan",{meja:"7",sesi:sesi+"y",nama:"U",no_wa:"081200000002",lewatiJamBuka:true,
+  const objek=await post("/api/order/pesanan",{meja:"7",sesi:sesi+"y",nama:"U",no_wa:wa,lewatiJamBuka:true,
     items:[{menu_id:3,jumlah:1,catatan:null,pilihan:{nama:"Salted Egg"}}]});
   cek("pilihan bentuk objek ditolak",objek.status===400,`status ${objek.status}`);
-  const bany=await post("/api/order/pesanan",{meja:"7",sesi:sesi+"z",nama:"U",no_wa:"081200000002",lewatiJamBuka:true,
+  const bany=await post("/api/order/pesanan",{meja:"7",sesi:sesi+"z",nama:"U",no_wa:wa,lewatiJamBuka:true,
     items:[{menu_id:3,jumlah:1,catatan:null,pilihan:["Salted Egg","BBQ"]}]});
   cek("dua pilihan sekaligus ditolak",bany.status===400,`status ${bany.status}`);
   const k=await fetch(BASE+"/api/order/kasir").then(r=>r.json());

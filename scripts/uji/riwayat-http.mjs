@@ -213,7 +213,7 @@ for (const [nama, bundel] of [
 // Sebutan khas masing-masing portal — memastikan keduanya benar-benar
 // memakai komponen bersama, bukan satu portal saja.
 cek("kasir: ringkasan versi ringkas", bundelKasir.includes("Omzet hari ini"));
-cek("admin: ringkasan versi penuh", bundelAdmin.includes("Rata-rata / pesanan"));
+cek("admin: ringkasan versi penuh", bundelAdmin.includes("Rata-rata ") && bundelAdmin.includes("item terjual"));
 cek("admin: tab Penjualan ada", bundelAdmin.includes("Penjualan"));
 
 // ═══ 5. Halaman tidak rusak ═════════════════════════════════════════════

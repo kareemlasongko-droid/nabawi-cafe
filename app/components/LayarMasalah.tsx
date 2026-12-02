@@ -34,14 +34,11 @@ export function LayarMasalah({
   pesan,
   kembaliKe = "/",
   labelKembali = "Kembali ke beranda",
-  teknis,
 }: {
   judul: string;
   pesan: string;
   kembaliKe?: string;
   labelKembali?: string;
-  /** Baris kecil di bawah, untuk hal yang hanya berguna bagi pemilik. */
-  teknis?: string;
 }) {
   return (
     <main className="flex min-h-dvh justify-center bg-forest-950">
@@ -66,12 +63,6 @@ export function LayarMasalah({
         <p className="mt-3 max-w-[20rem] text-[0.8125rem] leading-[1.6] text-cream-100/85">
           {pesan}
         </p>
-
-        {teknis && (
-          <p className="mt-4 max-w-[21rem] rounded-[0.625rem] bg-forest-950/60 px-3 py-2 text-left text-[0.6875rem] leading-[1.5] text-cream-100/60">
-            {teknis}
-          </p>
-        )}
 
         <Link
           href={kembaliKe}

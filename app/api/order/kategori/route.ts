@@ -11,18 +11,19 @@
  */
 import { NextResponse } from "next/server";
 import { ambilMenu } from "@/app/lib/order/data";
-import { PESAN_ENV_KOSONG, punyaEnvBaca } from "@/app/lib/order/db";
+import { punyaEnvBaca } from "@/app/lib/order/db";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   if (!punyaEnvBaca()) {
-    return NextResponse.json({ pesan: PESAN_ENV_KOSONG, kategori: [] }, { status: 503 });
+    return NextResponse.json({ pesan: "Kategori menu sementara tidak dapat dimuat.", kategori: [] }, { status: 503 });
   }
 
   const res = await ambilMenu();
   if (!res.ok) {
-    return NextResponse.json({ pesan: res.pesan, kategori: [] }, { status: 503 });
+    console.error("menu category read failed", res.pesan);
+    return NextResponse.json({ pesan: "Kategori menu sementara tidak dapat dimuat.", kategori: [] }, { status: 503 });
   }
 
   return NextResponse.json(

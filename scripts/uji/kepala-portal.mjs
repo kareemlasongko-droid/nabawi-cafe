@@ -18,7 +18,13 @@
  *
  * Pakai:
  *   npm start
+ *   BASE=http://127.0.0.1:3000 SUPABASE_URL=http://127.0.0.1:3999 \\
+ *   SUPABASE_SERVICE_KEY=uji NODE_OPTIONS='--import ./scripts/uji/auth-lokal.mjs' \\
  *   node scripts/uji/kepala-portal.mjs
+ *
+ * `auth-lokal.mjs` hanya menerima BASE dan Supabase loopback, serta membuat
+ * sesi pada PostgREST tiruan. Tanpa preload itu, portal staf diarahkan ke
+ * halaman masuk dan markup yang diperiksa bukan portal yang dimaksud.
  */
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
@@ -52,6 +58,9 @@ async function main() {
   for (const [jalur, nama] of HALAMAN) {
     const r = await fetch(BASE + jalur);
     const html = await r.text();
+    if (nama !== "pelanggan" && nama !== "masuk") {
+      cek(`${nama}: portal staf benar-benar dirender, bukan dialihkan ke login`, r.status === 200 && !html.includes("Masuk staf"));
+    }
     const awal = html.indexOf("<header");
     const akhir = html.indexOf("</header>", awal);
     const kepala = awal >= 0 ? html.slice(awal, akhir) : "";
@@ -62,32 +71,39 @@ async function main() {
     cek(`${nama}: dua kelompok rata kanan-kiri`, kepala.includes("justify-between"));
     cek(`${nama}: tidak membungkus ke baris kedua`, !/flex-wrap/.test(kepala));
     /*
-      Kepala kasir TIDAK lagi memakai logo. Pemilik meminta logo
-      dihilangkan dari navbar dan diganti nama menu yang sedang dibuka:
-      portal kasir sudah punya sidebar berlambang, dan dua logo dalam satu
-      layar terbaca sebagai dua aplikasi yang ditempel.
-
-      Portal lain (dapur, pelayan, admin, pelanggan) belum bersidebar, jadi
-      logonya tetap di kepala. Perbedaannya diuji per portal, bukan
-      dilonggarkan untuk semuanya — supaya logo yang hilang tanpa sengaja
-      di portal lain tetap tertangkap.
+      Beberapa portal staf memakai identitas teks, bukan gambar logo.
+      Kasir punya sidebar bermerek dan nama layar di kepala; dapur/admin
+      memakai BilahStaf dengan judul layar. Pelanggan/pelayan/masuk tetap
+      menampilkan logo gambar. Ini pilihan desain eksplisit, bukan logo
+      yang hilang karena regresi.
     */
-    if (nama === "kasir") {
-      cek(`${nama}: kepala tanpa logo (sudah ada di sidebar)`, !kepala.includes("logo-nabawi"));
-      cek(
-        `${nama}: kepala menampilkan nama menu yang dibuka`,
-        /<h1[^>]*>\s*\w+\s*<\/h1>/.test(kepala),
-      );
+    if (["kasir", "dapur", "admin"].includes(nama)) {
+      cek(`${nama}: kepala memakai identitas teks, bukan logo duplikat`, !kepala.includes("logo-nabawi"));
+      if (nama === "kasir") {
+        cek(
+          `${nama}: kepala menampilkan nama menu yang dibuka`,
+          /<h1[^>]*>\s*\w+\s*<\/h1>/.test(kepala),
+        );
+      } else {
+        cek(
+          `${nama}: kepala menampilkan nama layar`,
+          nama === "dapur"
+            ? /<h1[^>]*>\s*(Antrean|Menu)\s*<\/h1>/.test(kepala)
+            : /<h1[^>]*>\s*Admin menu\s*<\/h1>/.test(kepala),
+        );
+      }
     } else {
       cek(`${nama}: logo kafe di kepala`, kepala.includes("logo-nabawi"));
     }
 
-    // Tombol tanpa teks terlihat di ponsel wajib punya nama untuk pembaca
-    // layar. Tanpanya, tombol ikon menjadi "tombol" tanpa keterangan.
-    const tombol = [...kepala.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
-    const tanpaNama = tombol.filter(
-      (t) => !/aria-label="[^"]+"/.test(t) && !/>[^<]*[A-Za-z]/.test(kepala),
-    );
+    // Setiap tombol harus punya nama yang bisa diakses: aria-label eksplisit
+    // untuk ikon, atau teks label langsung di dalam tombol.
+    const tombol = [...kepala.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)];
+    const tanpaNama = tombol.filter(([, attrs, isi]) => {
+      const label = /aria-label="([^\"]+)"/.exec(attrs)?.[1]?.trim();
+      const teks = isi.replace(/<!--[^]*?-->/g, "").replace(/<[^>]*>/g, "").trim();
+      return !label && !teks;
+    });
     cek(`${nama}: ${tombol.length} tombol kepala bernama`, tanpaNama.length === 0);
   }
 

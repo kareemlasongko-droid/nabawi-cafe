@@ -126,6 +126,8 @@ export async function ambilInvoice(
   const mejaRes = await db<{ nomor: string }[]>("meja", {
     q: `select=nomor&id=eq.${pesanan.meja_id}&limit=1`,
   });
+  if (!mejaRes.ok) return { ok: false, pesan: mejaRes.pesan, status: 503 };
+  if (!mejaRes.data[0]) return { ok: false, pesan: "Meja pesanan tidak ditemukan.", status: 503 };
 
   /*
     Tagihan bisa tidak ada pada pesanan lama (sebelum migrasi prabayar).
@@ -139,7 +141,11 @@ export async function ambilInvoice(
     const t = await db<Tagihan[]>("tagihan", {
       q: `select=*&id=eq.${pesanan.tagihan_id}&limit=1`,
     });
-    if (t.ok && t.data.length > 0) tagihan = t.data[0];
+    if (!t.ok) return { ok: false, pesan: t.pesan, status: 503 };
+    if (t.data.length === 0) {
+      return { ok: false, pesan: "Tagihan pesanan tidak ditemukan.", status: 503 };
+    }
+    tagihan = t.data[0];
   }
 
   const items = await ambilBarisInvoice(pesanan.id);
@@ -156,6 +162,7 @@ export async function ambilInvoice(
       )
     : null;
 
+  if (bayar && !bayar.ok) return { ok: false, pesan: bayar.pesan, status: 503 };
   const barisBayar = bayar?.ok && bayar.data.length > 0 ? bayar.data[0] : null;
 
   return {

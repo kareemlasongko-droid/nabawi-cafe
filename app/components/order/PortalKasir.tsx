@@ -261,7 +261,7 @@ export function PortalKasir() {
   const [berhasilPada, setBerhasilPada] = useState<number | null>(null);
   const [memuatUlang, setMemuatUlang] = useState(false);
   const [detak, setDetak] = useState(() => Date.now());
-  /** Pencarian berdasarkan nama item; kategori dipilih lewat chip terpisah. */
+  /** Pencarian berdasarkan nama item; kategori dipilih lewat sidebar menu. */
   const [cariMenu, setCariMenu] = useState("");
   const [kategoriMenuAktif, setKategoriMenuAktif] = useState<number | "semua">("semua");
   /*
@@ -688,6 +688,7 @@ export function PortalKasir() {
       menu.map((m) => ({
         id: m.id,
         nama: m.nama,
+        deskripsi: m.deskripsi ?? "",
         harga: m.harga,
         kategori: m.kategori_id ? (petaKategori.get(m.kategori_id) ?? "") : "",
         tersedia: m.tersedia,
@@ -1636,9 +1637,8 @@ export function PortalKasir() {
           mendapat kartu bergambar, bukan daftar tersembunyi di balik
           panah "▾".
 
-          Bentuk kartunya sama dengan yang dilihat tamu di portal
-          pelanggan: gambar/ikon di atas, teks di bawah, harga tebal.
-          Satu bahasa visual untuk staf dan tamu.
+          Kartu memakai foto di kiri dan rincian di kanan, mengikuti pola
+          katalog pelanggan. Kontrol status/edit tetap mengikuti hak kasir.
         */}
         {layar === "menu" && (
         <section id="menu" aria-labelledby="menu-kasir" className="min-w-0 scroll-mt-4">
@@ -1664,47 +1664,16 @@ export function PortalKasir() {
             ("ada matcha?") di antara 126 menu — tanpa kotak ini ia
             menggulir sambil tamu menunggu jawaban.
           */}
-          {/*
-            ── PIL KATEGORI ────────────────────────────────────────────
-            Chip kategori memfilter memakai ID kategori yang tepat, bukan
-            mencari nama kategori sebagai substring. Kalau memakai
-            `.includes("kopi")`, chip Kopi juga menampilkan Non-Kopi karena
-            "kopi" memang bagian dari nama kategori itu.
-          */}
-          <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <button
-              type="button"
-              onClick={() => setKategoriMenuAktif("semua")}
-              aria-pressed={kategoriMenuAktif === "semua"}
-              className={[
-                "h-8 shrink-0 rounded-full px-3 text-[0.75rem] font-bold transition",
-                kategoriMenuAktif === "semua"
-                  ? "bg-forest-900 text-cream-50"
-                  : "bg-bersih-200 text-tinta-700 hover:bg-bersih-200/70",
-              ].join(" ")}
-            >
-              Semua
-            </button>
-            {(data?.kategori ?? []).map((k) => (
-              <button
-                key={k.id}
-                type="button"
-                onClick={() =>
-                  setKategoriMenuAktif(kategoriMenuAktif === k.id ? "semua" : k.id)
-                }
-                aria-pressed={kategoriMenuAktif === k.id}
-                className={[
-                  "h-8 shrink-0 rounded-full px-3 text-[0.75rem] font-bold transition",
-                  kategoriMenuAktif === k.id
-                    ? "bg-forest-900 text-cream-50"
-                    : "bg-bersih-200 text-tinta-700 hover:bg-bersih-200/70",
-                ].join(" ")}
-              >
-                {k.nama}
-              </button>
-            ))}
-          </div>
-
+          <div className="grid grid-cols-[5.25rem_minmax(0,1fr)] gap-2 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4">
+            <aside aria-label="Kategori menu" className="sticky top-20 max-h-[calc(100dvh-6rem)] self-start overflow-y-auto overscroll-contain border-r border-bersih-200 pr-1 [scrollbar-width:thin] sm:pr-2">
+              <div className="space-y-1">
+                <button type="button" onClick={() => setKategoriMenuAktif("semua")} aria-pressed={kategoriMenuAktif === "semua"} className={`min-h-10 w-full rounded-lg px-1.5 py-2 text-left text-[0.6875rem] font-bold sm:px-3 sm:text-xs ${kategoriMenuAktif === "semua" ? "bg-forest-900 text-cream-50" : "text-tinta-700 hover:bg-bersih-100"}`}>Semua</button>
+                {(data?.kategori ?? []).map((k) => (
+                  <button key={k.id} type="button" onClick={() => setKategoriMenuAktif(k.id)} aria-pressed={kategoriMenuAktif === k.id} className={`min-h-10 w-full rounded-lg px-1.5 py-2 text-left text-[0.6875rem] font-bold leading-tight sm:px-3 sm:text-xs ${kategoriMenuAktif === k.id ? "bg-forest-900 text-cream-50" : "text-tinta-700 hover:bg-bersih-100"}`}>{k.nama}</button>
+                ))}
+              </div>
+            </aside>
+            <div className="min-w-0">
           <label className="mb-2 flex h-9 items-center gap-2 rounded-[0.5rem] border border-bersih-200 bg-bersih-0 px-2.5">
             <IkonCari className="size-4 shrink-0 text-tinta-500" />
             <input
@@ -1743,7 +1712,7 @@ export function PortalKasir() {
             bergulir, dan memaksa dua area gulir bersarang di ponsel
             membuat gestur terasa macet.
           */}
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+          <ul className="space-y-2">
             {menuTersaring.map((m) => (
               <KartuProduk
                 key={m.id}
@@ -1770,6 +1739,8 @@ export function PortalKasir() {
               )}
             </p>
           )}
+            </div>
+          </div>
         </section>
         )}
 

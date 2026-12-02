@@ -16,7 +16,6 @@ export type PelangganLogin = { whatsapp: string };
 
 export const COOKIE_STAF = "nabawi-staf";
 export const COOKIE_PELANGGAN = "nabawi-pelanggan";
-const LAMA_SESI_STAF_DETIK = 12 * 60 * 60;
 const LAMA_SESI_PELANGGAN_DETIK = 30 * 24 * 60 * 60;
 
 export function normalisasiWhatsapp(nilai: unknown): string | null {
@@ -51,17 +50,26 @@ function cookieDariHeader(header: string | null, nama: string): string | null {
   if (!header) return null;
   for (const bagian of header.split(";")) {
     const [k, ...v] = bagian.trim().split("=");
-    if (k === nama) return decodeURIComponent(v.join("="));
+    if (k === nama) {
+      try {
+        return decodeURIComponent(v.join("="));
+      } catch {
+        // Cookie rusak dari request luar tidak boleh menjatuhkan seluruh route.
+        return null;
+      }
+    }
   }
   return null;
 }
 
 async function stafDariToken(token: string | null): Promise<Staf | null> {
   if (!token || !/^[A-Za-z0-9_-]{40,80}$/.test(token)) return null;
-  const sesi = await db<{ staf_id: number }[]>("sesi_staf_order", {
-    q: `select=staf_id&token_hash=eq.${hashToken(token)}&kedaluwarsa_at=gt.${encodeURIComponent(new Date().toISOString())}&limit=1`,
+  const sesi = await db<{ staf_id: number; kedaluwarsa_at: string | null }[]>("sesi_staf_order", {
+    q: `select=staf_id,kedaluwarsa_at&token_hash=eq.${hashToken(token)}&limit=1`,
   });
   if (!sesi.ok || !sesi.data[0]) return null;
+  const kedaluwarsa = sesi.data[0].kedaluwarsa_at;
+  if (kedaluwarsa && new Date(kedaluwarsa).getTime() <= Date.now()) return null;
   const staf = await db<Staf[]>("staf_order", {
     q: `select=id,auth_user_id,nama,whatsapp,peran,aktif&id=eq.${sesi.data[0].staf_id}&aktif=eq.true&limit=1`,
   });
@@ -115,22 +123,27 @@ export function cookieAman(req: Request): boolean {
   try {
     const target = new URL(req.url);
     const asal = new URL(origin);
-    const hostTeruskan = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-    const host = hostTeruskan || req.headers.get("host") || target.host;
-    return asal.host.toLowerCase() === host.toLowerCase() && ["https:", "http:"].includes(asal.protocol);
+    // Jangan percaya `x-forwarded-host` dari request: header itu bisa
+    // dipalsukan klien dan membuat Origin asing tampak same-origin.
+    const host = (req.headers.get("host") || target.host).toLowerCase();
+    return (
+      asal.host.toLowerCase() === host &&
+      asal.host.toLowerCase() === target.host.toLowerCase() &&
+      ["https:", "http:"].includes(asal.protocol)
+    );
   } catch {
     return false;
   }
 }
 
-export function setCookieSesi(res: NextResponse, nama: string, token: string, maxAge: number, req: Request) {
+export function setCookieSesi(res: NextResponse, nama: string, token: string, maxAge: number | undefined, req: Request) {
   const secure = process.env.NODE_ENV === "production" || new URL(req.url).protocol === "https:";
   res.cookies.set(nama, token, {
     httpOnly: true,
     secure,
     sameSite: "lax",
     path: "/",
-    maxAge,
+    ...(maxAge === undefined ? {} : { maxAge }),
   });
 }
 
@@ -200,16 +213,18 @@ export async function terbitkanSesiStaf(stafId: number): Promise<string> {
     body: {
       token_hash: hashToken(token),
       staf_id: stafId,
-      kedaluwarsa_at: new Date(Date.now() + LAMA_SESI_STAF_DETIK * 1000).toISOString(),
+      kedaluwarsa_at: null,
     },
   });
   if (!simpan.ok) throw new Error(simpan.pesan);
   return token;
 }
 
-export async function hapusSesiStaf(req: Request): Promise<void> {
+export async function hapusSesiStaf(req: Request): Promise<boolean> {
   const token = cookieDariHeader(req.headers.get("cookie"), COOKIE_STAF);
-  if (token) await db("sesi_staf_order", { method: "DELETE", q: `token_hash=eq.${hashToken(token)}` });
+  if (!token) return true;
+  const hasil = await db("sesi_staf_order", { method: "DELETE", q: `token_hash=eq.${hashToken(token)}` });
+  return hasil.ok;
 }
 
 export async function terbitkanSesiPelanggan(whatsapp: string): Promise<string> {
@@ -226,9 +241,11 @@ export async function terbitkanSesiPelanggan(whatsapp: string): Promise<string> 
   return token;
 }
 
-export async function hapusSesiPelanggan(req: Request): Promise<void> {
+export async function hapusSesiPelanggan(req: Request): Promise<boolean> {
   const token = cookieDariHeader(req.headers.get("cookie"), COOKIE_PELANGGAN);
-  if (token) await db("sesi_pelanggan_order", { method: "DELETE", q: `token_hash=eq.${hashToken(token)}` });
+  if (!token) return true;
+  const hasil = await db("sesi_pelanggan_order", { method: "DELETE", q: `token_hash=eq.${hashToken(token)}` });
+  return hasil.ok;
 }
 
 export function hashKodeOtp(whatsapp: string, kode: string) {
@@ -246,4 +263,4 @@ export function buatKodeOtp() {
 export function hashIp(ip: string) {
   return createHash("sha256").update(ip).digest("hex");
 }
-export { LAMA_SESI_STAF_DETIK, LAMA_SESI_PELANGGAN_DETIK };
+export { LAMA_SESI_PELANGGAN_DETIK };

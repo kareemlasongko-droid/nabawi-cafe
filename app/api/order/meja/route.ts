@@ -33,7 +33,8 @@ export async function GET() {
       menyembunyikan pemilih meja dan menampilkan petunjuk scan QR — dua
       jalan yang tetap benar tanpa daftar ini.
     */
-    return NextResponse.json({ meja: [], pesan: hasil.pesan }, { status: 200 });
+    console.error("public table list failed", hasil.pesan);
+    return NextResponse.json({ meja: [], pesan: "Daftar meja sementara tidak dapat dimuat." }, { status: 200 });
   }
 
   /*

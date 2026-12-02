@@ -120,3 +120,8 @@ export function pesanModeContoh(m: ModeContoh): string {
     "dijelajahi; pesanan tidak akan sampai ke kasir."
   );
 }
+
+/** Pesan aman untuk pelanggan; rincian konfigurasi hanya untuk staf. */
+export function pesanModeContohPelanggan(): string {
+  return "Pemesanan melalui aplikasi sedang tidak tersedia dan pesanan tidak akan tercatat. Silakan panggil pelayan untuk memesan.";
+}

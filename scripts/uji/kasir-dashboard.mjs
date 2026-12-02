@@ -29,6 +29,7 @@
  */
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
+const WA_UJI = "08" + String(Date.now()).slice(-8) + String(Math.floor(Math.random() * 10));
 
 let lulus = 0;
 let gagal = 0;
@@ -76,7 +77,7 @@ async function pesananBaru(meja, sesi) {
       meja,
       sesi,
       nama: "Uji Dashboard",
-      no_wa: "081234567890",
+      no_wa: WA_UJI,
       items: [{ menu_id: 33, jumlah: 1 }],
     }),
   });

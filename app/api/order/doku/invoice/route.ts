@@ -16,8 +16,8 @@
  */
 import { NextResponse } from "next/server";
 import { cookieAman, normalisasiWhatsapp, pelangganDariRequest } from "@/app/lib/order/portal-auth";
-import { db, punyaEnvBaca, punyaKunciServer, PESAN_ENV_KOSONG } from "@/app/lib/order/db";
-import { buatInvoice, dokuSiap, PESAN_DOKU_KOSONG } from "@/app/lib/order/doku";
+import { db, punyaEnvBaca, punyaKunciServer } from "@/app/lib/order/db";
+import { buatInvoice, dokuSiap } from "@/app/lib/order/doku";
 import type { Pesanan, Tagihan } from "@/app/lib/order/tipe";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,10 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   if (!cookieAman(req)) return NextResponse.json({ pesan: "Asal permintaan tidak sah." }, { status: 403 });
   if (!punyaEnvBaca() || !punyaKunciServer()) {
-    return NextResponse.json({ pesan: PESAN_ENV_KOSONG }, { status: 503 });
+    return NextResponse.json(
+      { pesan: "Pembayaran online sementara tidak tersedia. Anda dapat membayar di kasir.", bisaTunai: true },
+      { status: 503 }
+    );
   }
 
   let badan: { pesanan_id?: number; sesi?: string };
@@ -37,7 +40,7 @@ export async function POST(req: Request) {
 
   const id = Number(badan.pesanan_id);
   const sesi = String(badan.sesi ?? "").trim();
-  if (!Number.isFinite(id) || id <= 0 || !sesi) {
+  if (!Number.isSafeInteger(id) || id <= 0 || !sesi) {
     return NextResponse.json({ pesan: "Pesanan tidak sah." }, { status: 400 });
   }
   const pelanggan = await pelangganDariRequest(req);
@@ -46,7 +49,10 @@ export async function POST(req: Request) {
   const res = await db<Pesanan[]>("pesanan", {
     q: `select=*&id=eq.${id}&limit=1`,
   });
-  if (!res.ok) return NextResponse.json({ pesan: res.pesan }, { status: 503 });
+  if (!res.ok) {
+    console.error("payment order read failed", res.pesan);
+    return NextResponse.json({ pesan: "Pesanan sementara tidak dapat dibaca. Coba lagi sebentar.", bisaTunai: true }, { status: 503 });
+  }
   if (res.data.length === 0) {
     return NextResponse.json({ pesan: "Pesanan tidak ditemukan." }, { status: 404 });
   }
@@ -86,7 +92,7 @@ export async function POST(req: Request) {
 
   if (!dokuSiap()) {
     return NextResponse.json(
-      { pesan: PESAN_DOKU_KOSONG, bisaTunai: true },
+      { pesan: "Pembayaran online sementara tidak tersedia. Anda dapat membayar di kasir.", bisaTunai: true },
       { status: 503 }
     );
   }
@@ -95,7 +101,8 @@ export async function POST(req: Request) {
     q: `select=*&id=eq.${pesanan.tagihan_id}&limit=1`,
   });
   if (!t.ok || t.data.length === 0) {
-    return NextResponse.json({ pesan: "Tagihan tidak ditemukan." }, { status: 503 });
+    if (!t.ok) console.error("payment bill read failed", t.pesan);
+    return NextResponse.json({ pesan: "Tagihan belum dapat dimuat. Coba lagi sebentar.", bisaTunai: true }, { status: 503 });
   }
 
   const origin = new URL(req.url).origin;
@@ -116,11 +123,12 @@ export async function POST(req: Request) {
     /*
       Gagal membuat invoice TIDAK menghapus pesanan. Pesanan tetap ada
       dengan status_bayar 'menunggu' dan akan kedaluwarsa sendiri; tamu
-      masih bisa membayar tunai di kasir. Menghapusnya akan membuat tamu
-      yang sudah mengisi data kehilangan pesanannya karena gangguan DOKU.
+      masih bisa membayar tunai di kasir. Detail error dicatat di server,
+      sedangkan pelanggan hanya menerima langkah berikutnya.
     */
+    console.error("DOKU invoice creation failed", invoice.pesan);
     return NextResponse.json(
-      { pesan: invoice.pesan, bisaTunai: true },
+      { pesan: "Pembayaran online sedang bermasalah. Silakan coba lagi atau bayar di kasir.", bisaTunai: true },
       { status: 502 }
     );
   }

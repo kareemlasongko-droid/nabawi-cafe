@@ -17,6 +17,7 @@
  *   BASE=http://127.0.0.1:3000 node scripts/uji/perubahan-ui-http.mjs
  */
 const BASE = process.env.BASE ?? "http://localhost:3000";
+const WA_UJI = "08" + String(Date.now()).slice(-8) + String(Math.floor(Math.random() * 10));
 
 let lulus = 0;
 let gagal = 0;
@@ -83,7 +84,7 @@ const buat = await ambil("/api/order/pesanan", {
     meja: "3",
     sesi,
     nama: "Tamu UI",
-    no_wa: "081200001111",
+    no_wa: WA_UJI,
     lewatiJamBuka: true,
     metode_bayar: "kasir",
     /*

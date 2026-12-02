@@ -55,6 +55,9 @@ async function main() {
   await post("/api/order/kasir", { aksi: "reset_demo" });
 
   const sesi = "reg-" + Date.now();
+  // Nomor unik per eksekusi agar batas 5 pesanan/menit tidak membuat
+  // pengulangan suite HTTP gagal karena state proses dari run sebelumnya.
+  const waUji = "08" + String(Date.now()).slice(-8) + String(Math.floor(Math.random() * 10));
   const kirim = (meja, menu_id, jumlah, s = sesi) =>
     post("/api/order/pesanan", {
       meja,
@@ -66,7 +69,7 @@ async function main() {
         rangkaian regresi berhenti di cek pertama — bukan karena alur
         pesanannya rusak, tetapi karena uji ini belum ikut berubah.
       */
-      no_wa: "081200000001",
+      no_wa: waUji,
       lewatiJamBuka: true,
       items: [{ menu_id, jumlah, catatan: null, pilihan: [] }],
     });

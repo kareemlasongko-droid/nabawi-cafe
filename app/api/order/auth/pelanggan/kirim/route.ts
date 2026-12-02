@@ -41,10 +41,10 @@ export async function POST(req: Request) {
   const whatsapp = normalisasiWhatsapp(body.whatsapp);
   if (!whatsapp) return NextResponse.json({ pesan: "Masukkan nomor WhatsApp yang valid." }, { status: 400 });
   if (!process.env.WHATSAPP_OTP_SECRET?.trim()) {
-    return NextResponse.json({ pesan: "Login WhatsApp belum dikonfigurasi." }, { status: 503 });
+    return NextResponse.json({ pesan: "Verifikasi WhatsApp sementara tidak tersedia. Silakan minta bantuan pelayan." }, { status: 503 });
   }
   if (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN || !process.env.TWILIO_WHATSAPP_FROM || !process.env.TWILIO_OTP_CONTENT_SID) {
-    return NextResponse.json({ pesan: "Pengiriman OTP WhatsApp belum dikonfigurasi." }, { status: 503 });
+    return NextResponse.json({ pesan: "Pengiriman kode sementara tidak tersedia. Silakan minta bantuan pelayan." }, { status: 503 });
   }
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
   const sejak = new Date(Date.now() - 60 * 60 * 1000).toISOString();
@@ -70,7 +70,8 @@ export async function POST(req: Request) {
   if (!(await kirimWhatsApp(whatsapp, kode))) {
     // Hapus challenge yang belum terkirim agar tidak menghambat percobaan ulang.
     await db("otp_pelanggan", { method: "DELETE", q: `whatsapp=eq.${encodeURIComponent(whatsapp)}&kode_hash=eq.${hashKodeOtp(whatsapp, kode)}` });
-    return NextResponse.json({ pesan: "Pesan OTP gagal dikirim. Periksa konfigurasi WhatsApp atau coba lagi nanti." }, { status: 502 });
+    console.error("customer OTP delivery failed");
+    return NextResponse.json({ pesan: "Kode verifikasi belum dapat dikirim. Periksa nomor atau coba lagi nanti." }, { status: 502 });
   }
   return NextResponse.json({ ok: true, pesan: "Kode verifikasi dikirim ke WhatsApp Anda. Kode berlaku 5 menit." });
 }

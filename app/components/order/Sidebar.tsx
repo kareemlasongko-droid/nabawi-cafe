@@ -28,6 +28,8 @@
  */
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import type { ComponentType } from "react";
 import { LogoNabawi } from "./LogoNabawi";
 
@@ -82,6 +84,25 @@ export function Sidebar({
   /** Isi bagian bawah sidebar (mis. penanda mode demo). */
   kaki?: React.ReactNode;
 }) {
+  const router = useRouter();
+  const [keluarSibuk, setKeluarSibuk] = useState(false);
+  const [galatKeluar, setGalatKeluar] = useState("");
+
+  async function keluar() {
+    setKeluarSibuk(true);
+    setGalatKeluar("");
+    try {
+      const res = await fetch("/api/order/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      if (!res.ok) throw new Error("Sesi belum berhasil diakhiri. Coba lagi.");
+      router.replace("/order/masuk");
+      router.refresh();
+    } catch (e) {
+      setGalatKeluar(e instanceof Error ? e.message : "Sesi belum berhasil diakhiri. Coba lagi.");
+    } finally {
+      setKeluarSibuk(false);
+    }
+  }
+
   return (
     <nav
       id="navigasi-portal-staf"
@@ -262,6 +283,23 @@ export function Sidebar({
         })}
       </ul>
 
+      <div className="shrink-0 border-t border-cream-50/10 p-2 md:p-3">
+        {galatKeluar && <p role="alert" className="mb-2 text-center text-[0.625rem] leading-snug text-red-200 md:text-left">{galatKeluar}</p>}
+        <button
+          type="button"
+          onClick={keluar}
+          disabled={keluarSibuk}
+          title={keluarSibuk ? "Sedang keluar…" : "Keluar"}
+          className="flex h-11 w-full items-center justify-center gap-3 rounded-[0.625rem] text-cream-50/75 transition hover:bg-cream-50/10 hover:text-cream-50 disabled:opacity-50 md:justify-start md:px-3"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-5 shrink-0">
+            <path d="M10 17l5-5-5-5M15 12H3" />
+            <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" />
+          </svg>
+          <span className={terbuka ? "hidden text-sm font-bold md:block" : "hidden"}>{keluarSibuk ? "Keluar…" : "Keluar"}</span>
+          <span className="sr-only">{keluarSibuk ? "Sedang keluar" : "Keluar dari akun"}</span>
+        </button>
+      </div>
     </nav>
   );
 }
