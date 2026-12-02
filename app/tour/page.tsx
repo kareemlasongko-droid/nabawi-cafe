@@ -53,7 +53,7 @@ const GAYA_KARTU = {
 } as const;
 
 export default async function TourPage() {
-  const { venues, sumber, pesan } = await ambilVenues();
+  const { venues, sumber } = await ambilVenues();
   const totalMenit = venues.reduce((n, v) => n + v.durasiMenit, 0);
 
   /*
@@ -73,7 +73,6 @@ export default async function TourPage() {
       <LayarMasalah
         judul="Tur belum bisa dimuat"
         pesan="Daftar tempat sedang tidak bisa diambil. Coba muat ulang sebentar lagi."
-        teknis={pesan}
         kembaliKe="/fitur"
         labelKembali="Kembali ke Fitur"
       />

@@ -37,7 +37,8 @@ export async function POST(req: Request) {
   try {
     const token = await terbitkanSesiStaf(staf.data[0].id);
     const res = NextResponse.json({ ok: true, staf: { nama: staf.data[0].nama, peran: staf.data[0].peran } });
-    setCookieSesi(res, COOKIE_STAF, token, 12 * 60 * 60, req);
+    // Cookie sesi tanpa Max-Age: tetap berlaku selama sesi browser, tanpa batas 12 jam.
+    setCookieSesi(res, COOKIE_STAF, token, undefined, req);
     return res;
   } catch {
     return NextResponse.json({ pesan: "Sesi tidak dapat dibuat. Coba lagi." }, { status: 503 });

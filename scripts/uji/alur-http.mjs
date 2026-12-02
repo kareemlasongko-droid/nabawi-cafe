@@ -31,6 +31,7 @@
  *   BASE=http://localhost:3000 node scripts/uji/alur-http.mjs
  */
 const B = (process.env.BASE ?? "http://localhost:3000").replace(/\/$/, "");
+const WA_UJI = "08" + String(Date.now()).slice(-8) + String(Math.floor(Math.random() * 10));
 
 const j = (p, o) => fetch(B + p, o).then(async (r) => ({ s: r.status, d: await r.json() }));
 const post = (p, b) =>
@@ -71,7 +72,7 @@ const pesan = await post("/api/order/pesanan", {
   meja: mejaNomor,
   sesi: "uji-http-" + Date.now(),
   nama: "Tamu HTTP",
-  no_wa: "081234567890",
+  no_wa: WA_UJI,
   metode_bayar: "kasir",
   items: [{ menu_id: menuId, jumlah: 2, catatan: null, pilihan: [] }],
 });

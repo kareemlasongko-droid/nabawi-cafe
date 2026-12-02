@@ -25,7 +25,7 @@
  * 4. UANG TIDAK PERNAH DIPERCAYAI DARI KLIEN.
  *    Nominal yang dikirim ke DOKU dihitung ulang dari database.
  */
-import { createHmac, createHash } from "node:crypto";
+import { createHmac, createHash, randomBytes } from "node:crypto";
 import { db } from "./db";
 import { potongStokPesanan } from "./stok";
 import type { Pesanan, Tagihan } from "./tipe";
@@ -166,7 +166,7 @@ export type HasilInvoice = { ok: true; url: string; invoice: string } | { ok: fa
  * ia muncul di URL pembayaran.
  */
 export function nomorInvoice(pesanan: Pesanan, sekarang: Date = new Date()): string {
-  const acak = Math.random().toString(36).slice(2, 8).toUpperCase();
+  const acak = randomBytes(4).toString("hex").toUpperCase();
   const hari = sekarang.toISOString().slice(0, 10).replace(/-/g, "");
   return `NBW-${hari}-${pesanan.id}-${acak}`;
 }

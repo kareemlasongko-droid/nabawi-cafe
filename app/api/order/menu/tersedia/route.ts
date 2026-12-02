@@ -16,14 +16,14 @@
  */
 import { NextResponse } from "next/server";
 import { ambilMenuDijual } from "@/app/lib/order/data";
-import { PESAN_ENV_KOSONG, punyaEnvBaca, punyaKunciServer } from "@/app/lib/order/db";
+import { punyaEnvBaca, punyaKunciServer } from "@/app/lib/order/db";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   if (!punyaEnvBaca()) {
     return NextResponse.json(
-      { pesan: PESAN_ENV_KOSONG, menu: [], kode: "env" },
+      { pesan: "Menu sementara tidak dapat dimuat.", menu: [] },
       { status: 503 }
     );
   }
@@ -45,7 +45,8 @@ export async function GET() {
   if (!res.ok) {
     // Jangan mengosongkan menu pelanggan saat database sedang tidak bisa
     // dihubungi. Klien yang memutuskan memakai data lama.
-    return NextResponse.json({ pesan: res.pesan, menu: [] }, { status: 503 });
+    console.error("menu availability read failed", res.pesan);
+    return NextResponse.json({ pesan: "Menu sementara tidak dapat dimuat.", menu: [] }, { status: 503 });
   }
 
   return NextResponse.json({

@@ -20,7 +20,7 @@
  *      kegagalan kita sendiri jangan sampai membuat DOKU membanjiri kita.
  */
 import { NextResponse } from "next/server";
-import { db, punyaKunciServer, PESAN_ENV_KOSONG } from "@/app/lib/order/db";
+import { db, punyaKunciServer } from "@/app/lib/order/db";
 import { tandaiLunas, verifikasiNotifikasi } from "@/app/lib/order/doku";
 import type { Pesanan } from "@/app/lib/order/tipe";
 
@@ -36,7 +36,7 @@ const GAGAL = new Set(["FAILED", "EXPIRED", "CANCELLED", "CANCELED", "DENIED"]);
 
 export async function POST(req: Request) {
   if (!punyaKunciServer()) {
-    return NextResponse.json({ pesan: PESAN_ENV_KOSONG }, { status: 503 });
+    return NextResponse.json({ pesan: "Layanan pembayaran sementara tidak tersedia." }, { status: 503 });
   }
 
   const mentah = await req.text();
@@ -96,8 +96,10 @@ export async function POST(req: Request) {
     q: `select=*&id=eq.${idPesanan}&limit=1`,
   });
   if (!ada.ok) {
-    // Gangguan database kita sendiri: minta DOKU mengulang.
-    return NextResponse.json({ pesan: ada.pesan }, { status: 503 });
+    // Gangguan database kita sendiri: minta DOKU mengulang tanpa membocorkan
+    // detail implementasi pada respons endpoint publik.
+    console.error("DOKU webhook order lookup failed", ada.pesan);
+    return NextResponse.json({ pesan: "Notifikasi belum dapat diproses." }, { status: 503 });
   }
   if (ada.data.length === 0) {
     return NextResponse.json({ pesan: "Pesanan tidak ditemukan." }, { status: 404 });
@@ -135,7 +137,7 @@ export async function POST(req: Request) {
           sesudah: { pesan: hasil.pesan, invoice, status },
         },
       });
-      return NextResponse.json({ ok: true, catatan: hasil.pesan });
+      return NextResponse.json({ ok: true, perluTindakanManual: true });
     }
 
     return NextResponse.json({ ok: true, sudahLunas: hasil.sudahLunas });

@@ -22,7 +22,9 @@ import { ambilJamBuka, bacaJamMingguan, CONTOH_24_JAM } from "@/app/lib/order/ja
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: Request) {
+  const akses = await wajibStaf(req, ["admin", "superadmin"]);
+  if (!akses.ok) return akses.respons;
   if (!punyaEnvBaca()) {
     return NextResponse.json({ pesan: PESAN_ENV_KOSONG }, { status: 503 });
   }

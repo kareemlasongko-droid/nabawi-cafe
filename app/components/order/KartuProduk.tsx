@@ -5,10 +5,8 @@
  *
  * ── BENTUKNYA MENGIKUTI KARTU PELANGGAN ───────────────────────────────
  *
- * Slot gambar persegi (1:1) di atas, teks di bawah, harga tebal di kiri-bawah,
- * aksi di kanan-bawah. Staf dan tamu melihat produk yang sama dengan
- * bahasa visual yang sama — jadi pelatihan staf baru tidak perlu
- * menerjemahkan dua tata letak.
+ * Gambar persegi (1:1) di kiri, informasi dan harga di kanan. Staf dan tamu
+ * melihat susunan produk yang serupa; tombol tindakan tetap khusus per role.
  *
  * ── BEDANYA DENGAN KARTU PELANGGAN ────────────────────────────────────
  *
@@ -53,6 +51,7 @@ import type { ComponentType } from "react";
 export type Produk = {
   id: number;
   nama: string;
+  deskripsi: string;
   harga: number;
   kategori: string;
   tersedia: boolean;
@@ -79,24 +78,25 @@ export function KartuProduk({
   onTersedia: () => void;
   sibuk?: boolean;
 }) {
-  const { nama, harga, kategori, tersedia, rekomendasi, kategori_id, jumlahPilihan } = produk;
+  const { nama, deskripsi, harga, kategori, tersedia, rekomendasi, foto_url, kategori_id, jumlahPilihan } = produk;
 
   return (
     <li
       className={[
-        "group relative flex flex-col overflow-hidden rounded-[0.625rem] border bg-bersih-0 transition",
+        "group relative flex min-w-0 overflow-hidden rounded-[0.75rem] border bg-bersih-0 transition",
         tersedia ? "border-bersih-200" : "border-sela-200",
         "shadow-[0_1px_2px_rgb(22_19_15/0.04),0_8px_20px_-16px_rgb(22_19_15/0.3)]",
       ].join(" ")}
     >
       {/* Slot produk persegi dengan ikon sementara sampai foto asli tersedia. */}
-      <div className="relative aspect-square w-full shrink-0 overflow-hidden bg-daun-100">
+      <div className="relative aspect-square w-[5.25rem] shrink-0 overflow-hidden bg-daun-100 sm:w-24">
         <span aria-hidden="true" className="grid size-full place-items-center">
           <IkonKategori
             kategoriId={kategori_id}
             className={tersedia ? "size-9 text-forest-700/55" : "size-9 text-tinta-500/30"}
           />
         </span>
+        {foto_url && <img src={foto_url} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }} className="absolute inset-0 size-full object-cover" />}
 
         {rekomendasi && tersedia && (
           <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full bg-cream-50/95 px-1.5 py-0.5 text-[0.625rem] font-bold text-sela-800 shadow-sm backdrop-blur">
@@ -120,7 +120,7 @@ export function KartuProduk({
       </div>
 
       {/* ── Isi ── */}
-      <div className="flex min-w-0 flex-1 flex-col gap-1 p-2">
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 p-2 sm:p-3">
         <p className="line-clamp-2 text-[0.8125rem] font-bold leading-snug text-tinta-900">
           {nama}
         </p>
@@ -138,6 +138,7 @@ export function KartuProduk({
             </span>
           )}
         </p>
+        {deskripsi.trim() && <p className="line-clamp-2 text-[0.6875rem] leading-snug text-tinta-500">{deskripsi}</p>}
 
         {/*
           Harga + aksi satu baris, rata bawah (`mt-auto`) supaya semua

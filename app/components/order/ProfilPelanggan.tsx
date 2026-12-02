@@ -118,9 +118,6 @@ export function ProfilPelanggan({ whatsapp, meja }: { whatsapp: string; meja: st
             <p className="text-xs font-bold uppercase tracking-wide text-ink-600">Nomor WhatsApp</p>
             <p className="mt-1 text-lg font-extrabold" dir="ltr">{whatsapp}</p>
           </div>
-          <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-ink-800">
-            Login pelanggan sementara belum memakai OTP. Nomor ini belum diverifikasi; orang lain yang mengetahui nomornya mungkin dapat mencoba melihat riwayatnya.
-          </p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-forest-900/10 px-3 py-1.5 text-sm font-bold text-forest-900">{pesanan.length} pesanan terbaru</span>
             <span className="rounded-full bg-forest-900/10 px-3 py-1.5 text-sm font-bold text-forest-900">{aktif.length} sedang berjalan</span>

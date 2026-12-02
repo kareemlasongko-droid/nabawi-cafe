@@ -23,6 +23,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { sejak } from "@/app/lib/order/tipe";
 import { IkonCentang, IkonSegar } from "./IkonDapur";
 import { IkonMeja } from "./Ikon";
@@ -42,6 +43,8 @@ type Siap = {
 };
 
 export function PortalPelayan() {
+  const router = useRouter();
+  const [keluarSibuk, setKeluarSibuk] = useState(false);
   const [siap, setSiap] = useState<Siap[]>([]);
   const [galat, setGalat] = useState("");
   const [berhasilPada, setBerhasilPada] = useState<number | null>(null);
@@ -108,6 +111,20 @@ export function PortalPelayan() {
     }
   }
 
+  async function keluar() {
+    setKeluarSibuk(true);
+    try {
+      const res = await fetch("/api/order/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      if (!res.ok) throw new Error("Logout belum berhasil. Coba lagi.");
+      router.replace("/order/masuk");
+      router.refresh();
+    } catch {
+      setGalat("Logout belum berhasil. Coba lagi.");
+    } finally {
+      setKeluarSibuk(false);
+    }
+  }
+
   async function sudahDiantar(id: number) {
     // Optimistis: baris langsung hilang, lalu disinkronkan. Pelayan sedang
     // berjalan; menunggu jaringan sebelum menghilangkan baris membuatnya
@@ -169,6 +186,20 @@ export function PortalPelayan() {
               hanyaIkon
               className="size-10 justify-center px-0"
             />
+            <button
+              type="button"
+              onClick={keluar}
+              disabled={keluarSibuk}
+              title="Keluar dari akun"
+              aria-label="Keluar dari akun pelayan"
+              className="ml-1 flex h-10 items-center gap-1.5 rounded-lg border border-bersih-200 px-2.5 text-xs font-bold text-tinta-700 hover:bg-bersih-100 disabled:opacity-50"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
+                <path d="M10 17l5-5-5-5M15 12H3" />
+                <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" />
+              </svg>
+              <span>{keluarSibuk ? "Keluar…" : "Keluar"}</span>
+            </button>
           </div>
         </div>
       </header>

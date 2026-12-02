@@ -55,7 +55,6 @@ import {
   IkonDaun,
   IkonBeranda,
   IkonPesanan,
-  IkonPromo,
   IkonAkun,
   IkonKategoriMenu,
 } from "./Ikon";
@@ -99,8 +98,8 @@ type StatusPesananPelanggan = {
 const METODE_BAYAR = {
   online: {
     judul: "Bayar Sekarang",
-    detail: "QRIS, e-wallet, atau kartu. Pesanan langsung diproses.",
-    catatan: "Butuh aplikasi pembayaran di ponsel Anda",
+    detail: "Bayar dengan QRIS, e-wallet, atau kartu. Pesanan diproses setelah pembayaran diterima.",
+    catatan: "Pembayaran dilakukan di ponsel Anda",
   },
   kasir: {
     judul: "Bayar di Kasir",
@@ -360,7 +359,21 @@ export function PortalPelanggan({
   }, []);
 
   const totalItem = keranjang.reduce((n, b) => n + b.jumlah, 0);
-  const subtotal = keranjang.reduce((n, b) => n + b.menu.harga * b.jumlah, 0);
+  const statusMenu = useMemo(
+    () => new Map(daftarMenu.map((m) => [m.id, m.tersedia])),
+    [daftarMenu]
+  );
+  const menuStokHabis = (baris: Baris) => statusMenu.get(baris.menu.id) !== true;
+  const jumlahBarisHabis = keranjang.filter(menuStokHabis).length;
+  // Menu yang sudah habis tidak ikut dihitung dalam perkiraan tagihan.
+  const subtotal = keranjang.reduce(
+    (n, b) =>
+      n +
+      (menuStokHabis(b)
+        ? 0
+        : (b.menu.harga + b.pilihan.reduce((tambahan, p) => tambahan + p.tambah, 0)) * b.jumlah),
+    0
+  );
   const rincian = useMemo(() => hitungTagihan(subtotal, aturan), [subtotal, aturan]);
 
   /*
@@ -411,6 +424,13 @@ export function PortalPelanggan({
     for (const [kunci, isi] of peta) peta.set(kunci, urutkanMenu(isi));
     return peta;
   }, [daftar]);
+
+  function pilihKategori(id: number | "semua") {
+    setKategoriAktif(id);
+    window.requestAnimationFrame(() => {
+      document.getElementById("katalog-menu")?.scrollIntoView({ block: "start", behavior: "smooth" });
+    });
+  }
 
   /**
    * Menu ini punya pilihan yang harus ditentukan pelanggan?
@@ -490,10 +510,40 @@ export function PortalPelanggan({
 
   async function kirim() {
     if (keranjang.length === 0 || mengirim || !metode) return;
+    if (jumlahBarisHabis > 0) {
+      setPesanGalat("Ada menu yang stoknya habis. Hapus menu tersebut dari keranjang sebelum mengirim pesanan.");
+      return;
+    }
     setMengirim(true);
     setPesanGalat("");
 
     try {
+      // Cek stok sekali lagi tepat sebelum mengirim supaya tidak bergantung
+      // hanya pada polling berkala. Server tetap melakukan validasi akhir.
+      const cekStok = await fetch("/api/order/menu/tersedia", { cache: "no-store" });
+      if (cekStok.ok) {
+        const dataStok = (await cekStok.json()) as {
+          menu?: { id: number; tersedia: boolean }[];
+        };
+        if (Array.isArray(dataStok.menu)) {
+          const petaStok = new Map(dataStok.menu.map((m) => [m.id, m.tersedia]));
+          setDaftarMenu((lama) =>
+            lama.map((m) => {
+              const tersedia = petaStok.get(m.id);
+              return tersedia === undefined || tersedia === m.tersedia
+                ? m
+                : { ...m, tersedia };
+            })
+          );
+          const habis = keranjang.filter((b) => petaStok.get(b.menu.id) !== true);
+          if (habis.length > 0) {
+            const namaHabis = [...new Set(habis.map((b) => b.menu.nama))].join(", ");
+            setPesanGalat(`Stok ${namaHabis} habis. Hapus menu tersebut dari keranjang untuk melanjutkan.`);
+            return;
+          }
+        }
+      }
+
       const res = await fetch("/api/order/pesanan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -636,6 +686,7 @@ export function PortalPelanggan({
   */
   const kurang: string[] = [];
   if (keranjang.length === 0) kurang.push("pilih menu");
+  if (jumlahBarisHabis > 0) kurang.push("hapus menu yang stoknya habis");
   if (!namaCukup) kurang.push("isi nama");
   if (!waCukup) kurang.push("isi nomor WhatsApp");
   if (!metode) kurang.push("pilih metode pembayaran");
@@ -776,7 +827,7 @@ export function PortalPelanggan({
         {demo && (
           <div className="border-t border-bersih-200 bg-bersih-100 px-4 py-1.5">
             <p className="mx-auto max-w-[45rem] text-[0.6875rem] leading-snug text-tinta-500">
-              {pesanDemo || "Mode contoh: pesanan tidak tersimpan permanen."}
+              {pesanDemo || "Pemesanan melalui aplikasi sedang tidak tersedia. Silakan panggil pelayan."}
             </p>
           </div>
         )}
@@ -822,7 +873,7 @@ export function PortalPelanggan({
               Selamat datang di Nabawi
             </h1>
             <p className="mt-1 text-[0.8125rem] leading-snug text-tinta-500">
-              Pilih menu favoritmu — pesanan langsung masuk ke dapur.
+              Pilih menu favoritmu. Pesanan diproses setelah pembayaran diterima.
             </p>
           </div>
           {/* Daun = penanda segar; warnanya hijau hutan, bukan hijau baru. */}
@@ -1004,69 +1055,33 @@ export function PortalPelanggan({
           </section>
         )}
 
-        {/* ── Cari + kategori ──
-            Kategori dibuat baris yang bisa digeser horizontal, bukan grid
-            kartu: pelanggan memakai satu tangan, dan baris di bawah ibu jari
-            lebih mudah dijangkau daripada grid dua kolom di tengah layar. */}
-        {/*
-          `top-[3.75rem]` = 60px, TINGGI KEPALA YANG SEBENARNYA (py-2.5 = 20px
-          + isi tertinggi h-10 = 40px). Sebelumnya 4.25rem (68px) — sisa 8px
-          dari versi lama ketika kepala masih memuat baris identitas
-          tambahan, dan tidak pernah diperbarui setelah baris itu dihapus.
-          Akibatnya baris cari menempel 8px di bawah tepi kepala, sehingga
-          menu sempat menyelip di celah itu saat digulir.
-          Kalau tinggi kepala berubah, angka ini WAJIB ikut berubah.
-        */}
+        {/* Pencarian menempel di bawah kepala; kategori berada di sidebar. */}
         <div className="sticky top-[3.75rem] z-20 -mx-4 mt-4 bg-bersih-50/95 px-4 py-2 backdrop-blur">
           <label className="flex h-11 items-center gap-2 rounded-[0.625rem] border border-bersih-200 bg-bersih-0 px-3">
             <IkonCari className="size-4 shrink-0 text-tinta-500" />
             <input
               value={cari}
-              onChange={(e) => setCari(e.target.value)}
+              onChange={e=>setCari(e.target.value)}
               placeholder="Cari menu"
-              className="w-full bg-transparent text-[0.8125rem] text-tinta-900 outline-none placeholder:text-tinta-500/70"
+              className="w-full bg-transparent text-[0.8125rem] text-tinta-900 outline-none placeholder:text-tinta-500"
               inputMode="search"
             />
-            {cari && (
-              <button
-                type="button"
-                onClick={() => setCari("")}
-                aria-label="Hapus pencarian"
-                className="grid size-6 place-items-center rounded-full bg-bersih-200 text-tinta-700"
-              >
-                <IkonKurang className="size-3" />
-              </button>
-            )}
+            {cari && <button type="button" onClick={()=>setCari("")} aria-label="Hapus pencarian" className="grid size-6 place-items-center rounded-full bg-bersih-200 text-tinta-700"><IkonKurang className="size-3" /></button>}
           </label>
-
-          <div className="relative -mr-4">
-          <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 pr-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <FilterAktif aktif={kategoriAktif === "semua"} onClick={() => setKategoriAktif("semua")}>
-              Semua
-            </FilterAktif>
-            {kategori.map((k) => (
-              <FilterAktif
-                key={k.id}
-                aktif={kategoriAktif === k.id}
-                onClick={() => setKategoriAktif(k.id)}
-              >
-                {k.nama}
-              </FilterAktif>
-            ))}
-          </div>
-          {/* Petunjuk tepi: kategori bisa digeser. Tanpa ini pelanggan
-              mengira hanya kategori yang terlihat saja yang ada. */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-cream-50 to-transparent"
-          />
-          </div>
         </div>
 
+        <div id="katalog-menu" className="mt-3 grid scroll-mt-28 grid-cols-[5.25rem_minmax(0,1fr)] gap-2.5 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4">
+          <aside aria-label="Kategori menu" className="sticky top-28 max-h-[calc(100dvh-9rem)] self-start overflow-y-auto overscroll-contain border-r border-bersih-200 pr-1.5 [scrollbar-width:thin] sm:pr-2">
+            <div className="space-y-1">
+              <TombolKategori aktif={kategoriAktif === "semua"} onClick={() => pilihKategori("semua")}>Semua</TombolKategori>
+              {kategori.map((k) => <TombolKategori key={k.id} aktif={kategoriAktif === k.id} onClick={() => pilihKategori(k.id)}>{k.nama}</TombolKategori>)}
+            </div>
+          </aside>
+          <div className="min-w-0">
         {/* ── Daftar menu ── */}
         {kategori.map((k) => {
           const isi = perKategori.get(k.id) ?? [];
-          if (isi.length === 0) return null;
+          if (isi.length === 0 || (kategoriAktif !== "semua" && kategoriAktif !== k.id)) return null;
           return (
             <section key={k.id} className="mt-5">
               <h2 className="mb-2 flex items-baseline gap-2 text-[0.9375rem] font-extrabold text-tinta-900">
@@ -1075,7 +1090,7 @@ export function PortalPelanggan({
                   {isi.length} menu
                 </span>
               </h2>
-              <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              <ul className="space-y-2">
                 {isi.map((m) => {
                   const opsi = opsiDari(m);
                   /*
@@ -1092,19 +1107,19 @@ export function PortalPelanggan({
                     <li
                       key={m.id}
                       className={[
-                        "group relative flex flex-col overflow-hidden rounded-[1rem] border border-bersih-200/80 bg-bersih-0",
+                        "group relative flex min-w-0 overflow-hidden rounded-[0.875rem] border border-bersih-200/80 bg-bersih-0",
                         "shadow-[0_1px_2px_rgb(22_19_15/0.04),0_10px_24px_-20px_rgb(22_19_15/0.35)]",
                         habis ? "opacity-60" : "",
                       ].join(" ")}
                     >
-                      {/* Ikon kategori sementara; foto asli dapat dipasang nanti di slot 1:1 ini. */}
-                      <div className="relative aspect-square w-full overflow-hidden bg-bersih-100">
+                      <div className="relative aspect-square w-[5.25rem] shrink-0 overflow-hidden bg-bersih-100 sm:w-28">
                         <span aria-hidden="true" className="grid size-full place-items-center bg-daun-100">
                           <IkonKategoriMenu
                             kategoriId={m.kategori_id}
                             className="size-9 text-forest-700/60"
                           />
                         </span>
+                        {m.foto_url && <img src={m.foto_url} alt="" loading="lazy" onError={e => { e.currentTarget.style.display = "none"; }} className="absolute inset-0 size-full object-cover" />}
 
                         {m.rekomendasi === true && !habis && (
                           <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full bg-cream-50/95 px-1.5 py-0.5 text-[0.625rem] font-bold text-sela-800 shadow-sm backdrop-blur">
@@ -1120,7 +1135,7 @@ export function PortalPelanggan({
                         )}
                       </div>
 
-                      <div className="flex min-w-0 flex-1 flex-col p-2.5">
+                      <div className="flex min-w-0 flex-1 flex-col justify-center p-2.5">
                         <p className="line-clamp-2 text-[0.8125rem] font-extrabold leading-snug text-tinta-900">
                           {m.nama}
                         </p>
@@ -1214,13 +1229,14 @@ export function PortalPelanggan({
             Tidak ada menu yang cocok dengan &ldquo;{cari}&rdquo;.
           </p>
         )}
+          </div>
+        </div>
 
         {/* ── Catatan tambahan: jam buka & info, diletakkan di akhir
              supaya tidak menghalangi menu. */}
         <footer className="mt-8 border-t border-bersih-200 pt-4">
           <p className="text-[0.6875rem] leading-relaxed text-tinta-500">
-            Buka setiap hari {jamHariIni}. Pembayaran di kasir setelah makan.
-            Harga belum termasuk pajak dan biaya layanan.
+            Jam operasional hari ini {jamHariIni}. Pajak dan biaya layanan akan ditampilkan di ringkasan sebelum pesanan dikirim.
           </p>
         </footer>
       </main>
@@ -1271,10 +1287,6 @@ export function PortalPelanggan({
 
       {/*
         ── NAVIGASI BAWAH ────────────────────────────────────────────────
-        Tab "Akun" membuka halaman profil pelanggan dengan nomor WhatsApp,
-        pesanan aktif, riwayat, invoice, dan tombol keluar. "Promo" masih
-        dinonaktifkan sampai fitur tersebut benar-benar tersedia.
-
         Tab "Pesanan" membuka panel riwayat ringkas di halaman menu; tab
         "Akun" membuka halaman profil penuh.
       */}
@@ -1304,17 +1316,6 @@ export function PortalPelanggan({
               </button>
             </li>
           ))}
-          <li className="flex-1">
-            <span
-              aria-disabled="true"
-              title="Promo — segera hadir"
-              className="flex w-full cursor-default flex-col items-center gap-1 py-1.5 text-[0.625rem] font-bold text-tinta-500/45"
-            >
-              <IkonPromo className="size-5" />
-              Promo
-              <span className="sr-only">(segera hadir)</span>
-            </span>
-          </li>
           <li className="flex-1">
             <a
               href={`/order/profil?meja=${encodeURIComponent(mejaNomor)}`}
@@ -1377,38 +1378,80 @@ export function PortalPelanggan({
         </div>
       )}
 
-      {/* ── Lembar keranjang ── */}
+      {/* Keranjang mengambil alih layar sebagai halaman penuh, bukan lembar/modal. */}
       {bukaKeranjang && (
-        <div className="fixed inset-0 z-40 flex flex-col justify-end bg-tinta-900/40">
-          <button
-            type="button"
-            aria-label="Tutup keranjang"
-            onClick={() => setBukaKeranjang(false)}
-            className="flex-1"
-          />
-          <div className="max-h-[88dvh] overflow-y-auto rounded-t-[1.25rem] bg-bersih-0 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-12px_40px_rgba(22,19,15,0.24)]">
-            <div className="sticky top-0 flex items-center gap-2 border-b border-bersih-200 bg-bersih-0 px-4 py-3">
+        <div className="fixed inset-0 z-50 flex flex-col bg-cream-50">
+          <header className="shrink-0 border-b border-bersih-200 bg-bersih-0">
+            <div className="mx-auto flex w-full max-w-[52rem] items-center gap-3 px-4 py-3">
               <button
                 type="button"
                 onClick={() => setBukaKeranjang(false)}
-                className="grid size-9 place-items-center rounded-[0.625rem] border border-bersih-200 text-tinta-900"
+                className="grid size-10 shrink-0 place-items-center rounded-full border border-bersih-200 text-tinta-900 transition hover:bg-bersih-100"
                 aria-label="Kembali ke menu"
               >
                 <IkonKiri />
               </button>
-              <h2 className="flex-1 text-[0.9375rem] font-extrabold text-tinta-900">Keranjang</h2>
-              <span className="text-[0.6875rem] font-semibold text-tinta-500">
-                Meja {mejaNomor}
-              </span>
-            </div>
-
-            <div className="px-4">
-              {keranjang.length === 0 ? (
-                <p className="py-10 text-center text-[0.8125rem] text-tinta-500">
-                  Keranjang kosong. Pilih menu dulu.
+              <div className="min-w-0 flex-1">
+                <h2 className="text-lg font-extrabold leading-tight text-tinta-900">Keranjang</h2>
+                <p className="mt-0.5 text-xs text-tinta-500">
+                  Meja {mejaNomor} <span aria-hidden="true">·</span> {totalItem} item
                 </p>
+              </div>
+              {keranjang.length > 0 && (
+                <p className="shrink-0 text-right text-xs text-tinta-500">
+                  Perkiraan total
+                  <span className="block text-sm font-extrabold text-tinta-900">{rupiah(rincian.total)}</span>
+                </p>
+              )}
+            </div>
+          </header>
+
+          <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div className="mx-auto w-full max-w-[52rem] px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-4">
+              <div className="mb-5 rounded-xl border border-forest-700/15 bg-forest-700/[0.05] p-4">
+                <p className="text-sm font-extrabold text-tinta-900">Selesaikan pesanan Anda</p>
+                <p className="mt-1 text-xs leading-relaxed text-tinta-700">
+                  Periksa menu dan jumlahnya, isi nama pemesan, lalu pilih cara pembayaran sebelum mengirim pesanan.
+                </p>
+                <ol className="mt-3 grid gap-2 text-xs font-semibold text-forest-900 sm:grid-cols-3">
+                  <li className="flex items-center gap-2"><span className="grid size-6 shrink-0 place-items-center rounded-full bg-forest-900 text-[0.6875rem] text-white">1</span>Periksa pesanan</li>
+                  <li className="flex items-center gap-2"><span className="grid size-6 shrink-0 place-items-center rounded-full bg-forest-900 text-[0.6875rem] text-white">2</span>Isi data pemesan</li>
+                  <li className="flex items-center gap-2"><span className="grid size-6 shrink-0 place-items-center rounded-full bg-forest-900 text-[0.6875rem] text-white">3</span>Pilih pembayaran</li>
+                </ol>
+              </div>
+
+              <section aria-labelledby="judul-pesanan">
+                <div className="mb-2 flex items-end justify-between gap-3">
+                  <div>
+                    <h3 id="judul-pesanan" className="text-base font-extrabold text-tinta-900">1. Periksa pesanan</h3>
+                    <p className="mt-0.5 text-xs text-tinta-500">Atur jumlah, hapus menu, atau tambahkan catatan khusus.</p>
+                  </div>
+                  <span className="shrink-0 text-xs font-semibold text-tinta-500">{totalItem} item</span>
+                </div>
+                {jumlahBarisHabis > 0 && (
+                  <div role="alert" className="mb-3 rounded-lg border border-sela-200 bg-sela-50 p-3">
+                    <p className="text-sm font-extrabold text-sela-800">
+                      {jumlahBarisHabis} menu di keranjang kehabisan stok
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-sela-800">
+                      Hapus menu bertanda “Stok habis” untuk melanjutkan. Menu tersebut tidak dihitung dalam perkiraan total.
+                    </p>
+                  </div>
+                )}
+              {keranjang.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-bersih-300 bg-bersih-0 px-4 py-8 text-center">
+                  <p className="text-sm font-bold text-tinta-900">Keranjang masih kosong</p>
+                  <p className="mt-1 text-xs text-tinta-500">Kembali ke menu untuk memilih makanan atau minuman.</p>
+                  <button
+                    type="button"
+                    onClick={() => setBukaKeranjang(false)}
+                    className="tombol-utama mt-4 h-11 px-5 text-sm"
+                  >
+                    Kembali pilih menu
+                  </button>
+                </div>
               ) : (
-                <ul className="divide-y divide-bersih-100">
+                <ul className="divide-y divide-bersih-100 rounded-xl border border-bersih-200 bg-bersih-0 px-3">
                   {keranjang.map((b) => {
                     /*
                       Harga satuan sudah termasuk tambahan pilihan. Menampilkan
@@ -1416,12 +1459,18 @@ export function PortalPelanggan({
                       sendiri dan mengira tagihannya salah.
                     */
                     const kunci = kunciBaris(b.menu.id, b.pilihan);
+                    const stokHabis = menuStokHabis(b);
                     const satuan = b.menu.harga + b.pilihan.reduce((n, p) => n + p.tambah, 0);
                     return (
-                    <li key={kunci} className="py-3">
+                    <li key={kunci} className={`py-3 ${stokHabis ? "rounded-lg bg-sela-50 px-2" : ""}`}>
                       <div className="flex items-start gap-2">
                         <div className="min-w-0 flex-1">
                           <p className="text-[0.9375rem] font-bold text-tinta-900">{b.menu.nama}</p>
+                          {stokHabis && (
+                            <p className="mt-1 inline-flex rounded-full bg-sela-100 px-2 py-0.5 text-xs font-extrabold text-sela-800">
+                              Stok habis · hapus menu ini
+                            </p>
+                          )}
                           {b.pilihan.length > 0 && (
                             <p className="mt-0.5 text-[0.8125rem] font-semibold text-sela-700">
                               {b.pilihan
@@ -1451,7 +1500,8 @@ export function PortalPelanggan({
                           <button
                             type="button"
                             onClick={() => ubahJumlah(kunci, 1)}
-                            className="grid size-8 place-items-center rounded-[0.625rem] active:bg-bersih-50"
+                            disabled={stokHabis}
+                            className="grid size-8 place-items-center rounded-[0.625rem] active:bg-bersih-50 disabled:cursor-not-allowed disabled:opacity-40"
                             aria-label={`Tambah ${b.menu.nama}`}
                           >
                             <IkonTambah className="size-3.5" />
@@ -1489,6 +1539,7 @@ export function PortalPelanggan({
                   })}
                 </ul>
               )}
+              </section>
 
               {/* ── Data pemesan — WAJIB sejak prabayar ──
                   Dulu opsional karena pesanan dibayar di kasir dan pelayan
@@ -1497,7 +1548,10 @@ export function PortalPelanggan({
                   menghubungi tamu bila pembayaran menggantung atau menu
                   yang dipesan ternyata habis. */}
               {keranjang.length > 0 && (
-                <div className="mt-4 space-y-3">
+                <section aria-labelledby="judul-data-pemesan" className="mt-6 border-t border-bersih-200 pt-5">
+                  <h3 id="judul-data-pemesan" className="text-base font-extrabold text-tinta-900">2. Data pemesan</h3>
+                  <p className="mt-0.5 text-xs text-tinta-500">Nama dan nomor kontak diperlukan untuk mengelola pesanan Anda.</p>
+                  <div className="mt-3 space-y-3">
                   <div>
                     <label
                       htmlFor="nama-pemesan"
@@ -1537,14 +1591,17 @@ export function PortalPelanggan({
                       Nomor ini sudah diverifikasi melalui kode WhatsApp dan dipakai kasir untuk menghubungi Anda bila perlu. Tidak untuk promosi.
                     </p>
                   </div>
-                </div>
+                  </div>
+                </section>
               )}
 
               {/* Rincian biaya (P-14). Pajak ditampilkan sebagai baris
                   terpisah, bukan dilipat ke harga, karena pelanggan berhak
                   tahu ke mana uangnya pergi sebelum membayar di kasir. */}
               {keranjang.length > 0 && (
-                <dl className="mt-4 space-y-1.5 rounded-[0.625rem] bg-bersih-100 p-3 text-[0.8125rem]">
+                <section aria-label="Ringkasan biaya" className="mt-5 border-t border-bersih-200 pt-4">
+                  <h3 className="text-sm font-extrabold text-tinta-900">Ringkasan pembayaran</h3>
+                <dl className="mt-2 space-y-1.5 rounded-[0.625rem] bg-bersih-100 p-3 text-[0.8125rem]">
                   <div className="flex justify-between">
                     <dt className="text-tinta-500">Subtotal</dt>
                     <dd className="font-semibold text-tinta-900">{rupiah(rincian.subtotal)}</dd>
@@ -1573,6 +1630,7 @@ export function PortalPelanggan({
                     </dd>
                   </div>
                 </dl>
+                </section>
               )}
 
               {pesanGalat && (
@@ -1594,7 +1652,7 @@ export function PortalPelanggan({
               {keranjang.length > 0 && (
                 <fieldset className="mt-4">
                   <legend className="mb-2 block text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-tinta-500">
-                    Metode pembayaran
+                    3. Pilih metode pembayaran
                   </legend>
 
                   <div className="grid gap-2 sm:grid-cols-2">
@@ -1660,15 +1718,17 @@ export function PortalPelanggan({
                 </fieldset>
               )}
 
-              <button
-                type="button"
-                onClick={kirim}
-                disabled={!bisaKirim}
-                className="tombol-utama mt-4 h-14 w-full text-[0.9375rem]"
-              >
-                {labelKirim}
-                {bisaKirim && <IkonKanan />}
-              </button>
+              {keranjang.length > 0 && (
+                <div className="sticky bottom-0 -mx-4 mt-4 border-t border-bersih-200 bg-cream-50/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md">
+                  <button
+                    type="button"
+                    onClick={kirim}
+                    disabled={!bisaKirim}
+                    className="tombol-utama h-14 w-full text-[0.9375rem]"
+                  >
+                    {labelKirim}
+                    {bisaKirim && <IkonKanan />}
+                  </button>
               {/*
                 ── MENGAPA TOMBOLNYA MATI ────────────────────────────────
 
@@ -1692,8 +1752,10 @@ export function PortalPelanggan({
                   Pesanan diteruskan ke kasir dan dapur setelah pembayaran diterima.
                 </p>
               )}
+                </div>
+              )}
             </div>
-          </div>
+          </main>
         </div>
       )}
 
@@ -1765,7 +1827,7 @@ function KartuPesanan({
   );
 }
 
-function FilterAktif({
+function TombolKategori({
   aktif,
   onClick,
   children,
@@ -1778,11 +1840,10 @@ function FilterAktif({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={aktif}
       className={[
-        "shrink-0 rounded-full px-3 py-1.5 text-[0.8125rem] font-semibold transition",
-        aktif
-          ? "bg-forest-900 text-cream-50 shadow-[0_4px_12px_-6px_rgb(20_35_26/0.6)]"
-          : "border border-bersih-200 bg-bersih-0 text-tinta-700 hover:bg-bersih-100 active:bg-bersih-100",
+        "flex min-h-11 w-full items-center rounded-lg px-2 py-2 text-left text-[0.6875rem] font-bold leading-tight transition sm:px-3 sm:text-sm",
+        aktif ? "bg-forest-900 text-cream-50" : "text-tinta-700 hover:bg-bersih-100 active:bg-bersih-100",
       ].join(" ")}
     >
       {children}

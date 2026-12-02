@@ -31,8 +31,15 @@ const raw = randomBytes(32).toString("base64url");
 const tokenHash = createHash("sha256").update(raw).digest("hex");
 await insert("sesi_staf_order", { token_hash: tokenHash, staf_id: staff.id, kedaluwarsa_at: new Date(Date.now() + 60 * 60 * 1000).toISOString() });
 const cookie = `nabawi-staf=${raw}`;
+const customerPhone = `+628${String(Date.now()).slice(-9)}`;
+const customerRaw = randomBytes(32).toString("base64url");
+await insert("sesi_pelanggan_order", {
+  token_hash: createHash("sha256").update(customerRaw).digest("hex"),
+  whatsapp: customerPhone,
+  kedaluwarsa_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+});
 const asli = globalThis.fetch.bind(globalThis);
-let cookiePelanggan = "";
+let cookiePelanggan = `nabawi-pelanggan=${customerRaw}`;
 function normalisasiWa(v) {
   if (typeof v !== "string") return null;
   let angka = v.replace(/[^0-9]/g, "");

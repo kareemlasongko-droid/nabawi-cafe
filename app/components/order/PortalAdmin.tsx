@@ -42,7 +42,7 @@ import {
 } from "./Ikon";
 import { TombolKepala } from "./TombolKepala";
 import { Sidebar } from "./Sidebar";
-import { saringMenu, hitungPerKategori, type SaringanStatus } from "@/app/lib/order/saring";
+import { saringMenu, type SaringanStatus } from "@/app/lib/order/saring";
 import { TabMeja } from "./TabMeja";
 import { TabStok } from "./TabStok";
 import { KartuRingkasan } from "./KartuRingkasan";
@@ -186,7 +186,7 @@ export function PortalAdmin({
     if (tab === "penjualan") void muatPenjualan();
   }, [tab, muatPenjualan]);
 
-  // Peta id → nama. Dipakai kolom tabel, pencarian, dan chip kategori.
+  // Peta id → nama. Dipakai pencarian menu dan label kategori.
   // Identitasnya dijaga stabil karena ikut jadi dependensi useMemo di bawah:
   // kalau dibuat ulang tiap render, hasil saringan dihitung ulang terus.
   const namaKategori = useMemo(
@@ -235,7 +235,6 @@ export function PortalAdmin({
    * chip "Kopi 24" akan menipu — diklik, hasilnya nol. Dengan hitungan
    * gabungan, setiap chip menjawab "kalau saya pilih ini, akan ada berapa".
    */
-  const jumlahPerKategori = useMemo(() => hitungPerKategori(hasilSaring), [hasilSaring]);
 
   /*
     ── 10 BARIS PER HALAMAN ──────────────────────────────────────────
@@ -619,6 +618,16 @@ export function PortalAdmin({
             </button>
           </div>
 
+          <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4">
+            <aside aria-label="Kategori menu" className="sticky top-20 max-h-[calc(100dvh-6rem)] self-start overflow-y-auto overscroll-contain border-r border-bersih-200 pr-1.5 [scrollbar-width:thin] sm:pr-2">
+              <div className="space-y-1">
+                <button type="button" onClick={() => { setKategoriSaring("semua"); setHalamanMenu(1); }} aria-pressed={kategoriSaring === "semua"} className={`min-h-10 w-full rounded-lg px-2 py-2 text-left text-xs font-bold ${kategoriSaring === "semua" ? "bg-forest-900 text-cream-50" : "text-tinta-700 hover:bg-bersih-100"}`}>Semua</button>
+                {awal.kategori.map((k) => (
+                  <button key={k.id} type="button" onClick={() => { setKategoriSaring(kategoriSaring === k.id ? "semua" : k.id); setHalamanMenu(1); }} aria-pressed={kategoriSaring === k.id} className={`min-h-10 w-full rounded-lg px-2 py-2 text-left text-xs font-bold leading-tight sm:px-3 ${kategoriSaring === k.id ? "bg-forest-900 text-cream-50" : "text-tinta-700 hover:bg-bersih-100"}`}>{k.nama}</button>
+                ))}
+              </div>
+            </aside>
+            <div className="min-w-0">
           {/*
             ── Saringan ──────────────────────────────────────────────────
             Selalu terbuka, tidak dilipat: admin membuka halaman ini untuk
@@ -656,37 +665,6 @@ export function PortalAdmin({
                   <IkonCariHapus className="size-4" />
                 </button>
               )}
-            </div>
-
-            {/* Kategori: satu baris yang bisa digeser, sama seperti chip di
-                portal pelanggan supaya staf dan tamu melihat kosakata yang
-                sama. Hitungan di tiap chip memakai daftar SETELAH kata kunci
-                dan status diterapkan — jadi angka itu menjawab "kalau saya
-                pilih kategori ini, akan ada berapa baris", bukan sekadar
-                jumlah mentah yang menyesatkan. */}
-            <div className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <ChipSaring
-                aktif={kategoriSaring === "semua"}
-                onClick={() => setKategoriSaring("semua")}
-              >
-                Semua
-              </ChipSaring>
-              {awal.kategori.map((k) => {
-                const jumlah = jumlahPerKategori.get(k.id) ?? 0;
-                return (
-                  <ChipSaring
-                    key={k.id}
-                    aktif={kategoriSaring === k.id}
-                    onClick={() => {
-                      setKategoriSaring(kategoriSaring === k.id ? "semua" : k.id);
-                      setHalamanMenu(1);
-                    }}
-                  >
-                    {k.nama}
-                    <span className="tabular-nums opacity-60">{jumlah}</span>
-                  </ChipSaring>
-                );
-              })}
             </div>
 
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -777,16 +755,16 @@ export function PortalAdmin({
                 )}
               </div>
             ) : (
-              <ul className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className="space-y-3 p-3">
                 {terlihatMenu.map((m) => (
                   <li
                     key={m.id}
                     className={[
-                      "group flex min-w-0 flex-col overflow-hidden rounded-[0.875rem] border bg-bersih-0 shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)]",
+                      "group flex min-w-0 overflow-hidden rounded-[0.875rem] border bg-bersih-0 shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)]",
                       m.tersedia ? "border-bersih-200" : "border-sela-200",
                     ].join(" ")}
                   >
-                    <div className="relative aspect-square w-full overflow-hidden bg-daun-100">
+                    <div className="relative aspect-square w-20 shrink-0 overflow-hidden bg-daun-100 sm:w-32">
                       <span aria-hidden="true" className="absolute inset-0 grid place-items-center">
                         <IkonKategoriMenu kategoriId={m.kategori_id} className="size-12 text-forest-700/60" />
                       </span>
@@ -796,7 +774,7 @@ export function PortalAdmin({
                           alt=""
                           loading="lazy"
                           onError={(e) => { e.currentTarget.style.display = "none"; }}
-                          className="relative size-full object-cover"
+                          className="absolute inset-0 size-full object-cover"
                         />
                       )}
                       {m.rekomendasi === true && m.tersedia && (
@@ -813,7 +791,7 @@ export function PortalAdmin({
                       )}
                     </div>
 
-                    <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-2.5 sm:p-3">
                       <div className="flex items-start justify-between gap-2">
                         <h3 className={[
                           "line-clamp-2 min-w-0 text-[0.9375rem] font-extrabold leading-snug",
@@ -998,6 +976,8 @@ export function PortalAdmin({
                   </button>
                 </nav>
               )}
+            </div>
+          </div>
             </div>
           </div>
         </div>

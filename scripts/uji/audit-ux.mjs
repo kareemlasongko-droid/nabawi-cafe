@@ -163,35 +163,32 @@ async function main() {
     `${tanpaTagihan.length} pesanan lama`,
   );
 
-  // ═══ 6. Nav bawah: label tidak membungkus ══════════════════════════
-  console.log("\n── 6. Nav bawah tetap satu baris ──");
+  // ═══ 6. Sidebar admin tetap sebagai navigasi utama ══════════════════
+  console.log("\n── 6. Sidebar admin tetap terlihat dan dapat dipakai ──");
 
   const adminHtml = await teks("/order/admin");
-  // Nav STAF — bukan <nav> paginasi tabel yang muncul lebih dulu di dokumen.
-  const bukaNav = adminHtml.search(/<nav[^>]*aria-label="Navigasi (kasir|admin)"/);
+  const bukaNav = adminHtml.search(/<nav[^>]*aria-label="Navigasi Admin"/);
   const navAdmin =
     bukaNav === -1 ? "" : adminHtml.slice(bukaNav, adminHtml.indexOf("</nav>", bukaNav) + 6);
+  cek("admin: navigasi halaman berada di sidebar berlabel", /aria-label="Navigasi Admin"/.test(navAdmin));
+  cek("admin: sidebar menempel setinggi viewport", navAdmin.includes("sticky") && navAdmin.includes("h-dvh"));
+  cek("admin: sidebar tidak berubah menjadi nav bawah", !/fixed[^\"]{0,60}inset-x-0[^\"]{0,40}bottom-0/.test(navAdmin));
   cek(
-    "admin: label nav memakai huruf yang bisa menyusut",
-    navAdmin.includes("clamp("),
-    "6 tab × 360px menyisakan ~57px; 'Penjualan' ~56px",
-  );
-  cek(
-    "admin: label nav tidak membungkus ke baris kedua",
-    navAdmin.includes("whitespace-nowrap"),
-    "label yang membungkus mengubah tinggi bilah dan menggeser tombol di bawah jari",
+    "admin: tombol sidebar menunjukkan keadaan dan tindakan lipat",
+    navAdmin.includes('aria-controls="navigasi-portal-staf"') &&
+      navAdmin.includes('aria-expanded="true"') && navAdmin.includes("Sembunyikan sidebar"),
   );
 
-  // ═══ 7. Tabel menu: paginasi + kartu ponsel ═════════════════════════
-  console.log("\n── 7. Tabel menu admin dijangkau di ponsel ──");
+  // ═══ 7. Katalog menu: paginasi + kartu responsif ════════════════════
+  console.log("\n── 7. Katalog menu admin terjangkau di ponsel ──");
 
   // Komponen admin adalah klien: kelasnya hanya ada di bundel, bukan HTML.
   const adminBundel = await gabungBundel(adminHtml);
 
   cek(
-    "admin: tabel hanya merender satu halaman",
+    "admin: katalog menu hanya merender satu halaman",
     adminBundel.includes("PER_HALAMAN") || /\.slice\(\w+,\w+\+10\)/.test(adminBundel),
-    "126 baris sekaligus membuat 116 menu terakhir tak pernah terlihat",
+    "126 menu sekaligus membuat menu terakhir sulit dijangkau di ponsel",
   );
   cek(
     "admin: ada tombol halaman sebelumnya/berikutnya",
@@ -204,14 +201,11 @@ async function main() {
     "nomor halaman tanpa keterangan jangkauan tidak berarti setelah disaring",
   );
   cek(
-    "admin: tabel jadi kartu di ponsel (grid → table-row)",
-    adminBundel.includes("sm:table-row") && adminBundel.includes("grid-cols-1"),
-    "5 kolom dalam 360px menyisakan ~110px untuk nama menu",
-  );
-  cek(
-    "admin: kepala tabel disembunyikan di ponsel",
-    adminBundel.includes("hidden sm:table-header-group"),
-    "label kolom tak berguna saat barisnya jadi kartu",
+    "admin: katalog menu dirender sebagai kartu, bukan tabel sempit",
+    adminBundel.includes("group flex min-w-0 overflow-hidden rounded-[0.875rem] border") &&
+      adminBundel.includes("w-20 shrink-0") && adminBundel.includes("sm:w-32") &&
+      !adminBundel.includes("table-header-group"),
+    "kartu memakai baris horizontal dengan gambar yang membesar di layar lebih lebar",
   );
 
   console.log("\n── 8. Target sentuh tab stok ──");
@@ -242,10 +236,17 @@ async function main() {
     menuHtml.includes("Pesan dari meja Anda"),
     "sebelumnya satu-satunya tautan ke /order di seluruh aplikasi ada di halaman invoice",
   );
+  const tersediaMenu = await (await fetch(BASE + "/api/order/menu/tersedia")).json().catch(() => ({}));
+  const idTersedia = Array.isArray(tersediaMenu.menu)
+    ? tersediaMenu.menu.filter((m) => m.tersedia).map((m) => String(m.id)).sort()
+    : [];
+  const idTombolPesan = [...menuHtml.matchAll(/data-pesan="(\d+)"/g)].map((m) => m[1]).sort();
   cek(
-    "menu: tiap kartu punya tombol pesan",
-    (menuHtml.match(/aria-label="Pesan /g) ?? []).length >= 100,
-    `${(menuHtml.match(/aria-label="Pesan /g) ?? []).length} tombol`,
+    "menu: setiap menu tersedia punya tepat satu tombol pesan",
+    idTersedia.length > 0 && idTombolPesan.length === idTersedia.length &&
+      new Set(idTombolPesan).size === idTombolPesan.length &&
+      idTombolPesan.join(",") === idTersedia.join(","),
+    `${idTombolPesan.length} tombol dari ${idTersedia.length} menu tersedia`,
   );
   cek(
     "menu: menu yang habis TIDAK diberi tombol pesan",
@@ -356,10 +357,11 @@ async function main() {
     !menuHtml.includes("meja=&menu="),
     "`?meja=` kosong mendaratkan tamu di layar Scan QR dan menghapus pilihannya",
   );
+  const tautanPesan = [...menuHtml.matchAll(/data-pesan="(\d+)"[^>]*href="\/order\?menu=(\d+)"/g)];
   cek(
-    "menu: tiap tombol pesan membawa id menu",
-    (menuHtml.match(/data-pesan="/g) ?? []).length >= 100,
-    `${(menuHtml.match(/data-pesan="/g) ?? []).length} tombol`,
+    "menu: tiap tombol pesan membawa id menu yang sama pada tautan",
+    tautanPesan.length === idTersedia.length && tautanPesan.every(([, id, query]) => id === query),
+    `${tautanPesan.length} tautan diperiksa`,
   );
 
   const mejaApi = await (await fetch(BASE + "/api/order/meja")).json().catch(() => ({}));

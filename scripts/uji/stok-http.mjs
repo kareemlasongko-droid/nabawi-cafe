@@ -20,6 +20,7 @@
  *   BASE=http://127.0.0.1:3000 node scripts/uji/stok-http.mjs
  */
 const BASE = process.env.BASE ?? "http://localhost:3000";
+const WA_UJI = "08" + String(Date.now()).slice(-8) + String(Math.floor(Math.random() * 10));
 
 let lulus = 0;
 let gagal = 0;
@@ -48,7 +49,7 @@ async function pesan(meja, items) {
     meja,
     sesi: "stok-" + Math.random().toString(36).slice(2),
     nama: "Tamu Stok",
-    no_wa: "081200009999",
+    no_wa: WA_UJI,
     lewatiJamBuka: true,
     metode_bayar: "kasir",
     items,

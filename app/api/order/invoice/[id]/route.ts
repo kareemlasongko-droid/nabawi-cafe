@@ -18,7 +18,7 @@
 import { NextResponse } from "next/server";
 import { normalisasiWhatsapp, pelangganDariRequest, wajibStaf } from "@/app/lib/order/portal-auth";
 import { ambilInvoice } from "@/app/lib/order/invoice";
-import { punyaEnvBaca, punyaKunciServer, PESAN_ENV_KOSONG } from "@/app/lib/order/db";
+import { punyaEnvBaca, punyaKunciServer } from "@/app/lib/order/db";
 
 export const dynamic = "force-dynamic";
 
@@ -27,12 +27,12 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   if (!punyaEnvBaca()) {
-    return NextResponse.json({ pesan: PESAN_ENV_KOSONG }, { status: 503 });
+    return NextResponse.json({ pesan: "Invoice sementara tidak dapat dimuat." }, { status: 503 });
   }
 
   const { id: idMentah } = await params;
   const id = Number(idMentah);
-  if (!Number.isFinite(id) || id <= 0) {
+  if (!Number.isSafeInteger(id) || id <= 0) {
     return NextResponse.json({ pesan: "Nomor pesanan tidak sah." }, { status: 400 });
   }
 
@@ -55,25 +55,22 @@ export async function GET(
       );
     }
     const hasil = await ambilInvoice(id);
-    if (!hasil.ok) return NextResponse.json({ pesan: hasil.pesan }, { status: hasil.status });
+    if (!hasil.ok) {
+      if (hasil.status >= 500) console.error("staff invoice read failed", hasil.pesan);
+      return NextResponse.json(
+        { pesan: hasil.status >= 500 ? "Invoice sementara tidak dapat dimuat." : hasil.pesan },
+        { status: hasil.status }
+      );
+    }
 
     /*
       ── JENDELA WAKTU, BUKAN ALASAN KECANTIKAN ──────────────────────
 
-      Portal kasir di aplikasi ini belum punya PIN/sesi staf — itu masalah
-      lama, bukan yang diperkenalkan di sini. Tetapi invoice membawa nomor
-      WhatsApp, dan `?kunci=1` membaca dengan kunci server, jadi tanpa
-      batas siapa pun bisa menelusuri id 1, 2, 3, … dan mengunduh nomor
-      seluruh riwayat tamu. `/api/order/kasir` tidak membuka itu: ia hanya
-      mengirim pesanan yang sedang aktif.
-
-      Batas yang dipakai: pesanan yang BELUM lunas (kasir perlu melihat
-      rincian sebelum menagih) atau dilunasi dalam 24 jam terakhir (cetak
-      ulang struk di hari yang sama). Arsip lama tidak terbuka dari
-      internet — untuk itu kasir memakai laporan, bukan halaman publik.
-
-      GANTI dengan PIN kasir begitu autentikasi staf ada; jendela ini
-      hanya penutup sementara, bukan pengganti.
+      Route ini mewajibkan sesi staf dengan role kasir/superadmin sebelum
+      membaca invoice. Batas waktu 24 jam tetap membatasi paparan data
+      pelanggan lewat sesi staf aktif: kasir dapat melihat pesanan belum lunas
+      atau mencetak ulang invoice yang baru dibayar hari ini. Arsip lama
+      hanya tersedia lewat laporan yang juga terlindungi role staf.
     */
     const baruSaja = (() => {
       if (hasil.data.status_bayar !== "lunas") return true;
@@ -107,7 +104,13 @@ export async function GET(
   if (!pelanggan) return NextResponse.json({ pesan: "Verifikasi WhatsApp diperlukan." }, { status: 401 });
 
   const hasil = await ambilInvoice(id, { sesi });
-  if (!hasil.ok) return NextResponse.json({ pesan: hasil.pesan }, { status: hasil.status });
+  if (!hasil.ok) {
+    if (hasil.status >= 500) console.error("customer invoice read failed", hasil.pesan);
+    return NextResponse.json(
+      { pesan: hasil.status >= 500 ? "Invoice sementara tidak dapat dimuat." : hasil.pesan },
+      { status: hasil.status }
+    );
+  }
   if (normalisasiWhatsapp(hasil.data.no_wa) !== pelanggan.whatsapp) {
     return NextResponse.json({ pesan: "Invoice ini bukan milik nomor WhatsApp Anda." }, { status: 403 });
   }

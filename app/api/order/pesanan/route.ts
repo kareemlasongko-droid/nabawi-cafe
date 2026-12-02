@@ -18,7 +18,6 @@ import { buatPesanan } from "@/app/lib/order/data";
 import { ambilBatasBayarMenit } from "@/app/lib/order/katalog";
 import { ambilJamBuka } from "@/app/lib/order/jam-buka";
 import { punyaKunciServer } from "@/app/lib/order/db";
-import { pesanModeContoh, statusModeContoh } from "@/app/lib/order/mode-contoh";
 import { cookieAman, normalisasiWhatsapp, pelangganDariRequest } from "@/app/lib/order/portal-auth";
 
 export const dynamic = "force-dynamic";
@@ -26,15 +25,32 @@ export const dynamic = "force-dynamic";
 const JENDELA_MS = 60_000;
 const BATAS_PER_JENDELA = 5;
 
-const g = globalThis as unknown as { __laju?: Map<string, number[]> };
-const laju = (g.__laju ??= new Map<string, number[]>());
+const g = globalThis as unknown as { __lajuPesanan?: Map<string, number[]>; __sapuLajuPesanan?: number };
+const laju = (g.__lajuPesanan ??= new Map<string, number[]>());
 
-function terlaluSering(sesi: string): boolean {
+function terlaluSering(identitasPelanggan: string): boolean {
   const kini = Date.now();
-  const daftar = (laju.get(sesi) ?? []).filter((t) => kini - t < JENDELA_MS);
+  if (kini >= (g.__sapuLajuPesanan ?? 0)) {
+    for (const [kunci, waktu] of laju) {
+      const aktif = waktu.filter((t) => kini - t < JENDELA_MS);
+      if (aktif.length === 0) laju.delete(kunci);
+      else laju.set(kunci, aktif);
+    }
+    g.__sapuLajuPesanan = kini + JENDELA_MS;
+  }
+
+  const daftar = laju.get(identitasPelanggan) ?? [];
   if (daftar.length >= BATAS_PER_JENDELA) return true;
-  daftar.push(kini);
-  laju.set(sesi, daftar);
+  // Periksa identitas yang diverifikasi, bukan `sesi` kiriman browser yang
+  // bebas diganti untuk melewati batas pesanan.
+  laju.delete(identitasPelanggan);
+  laju.set(identitasPelanggan, [...daftar, kini]);
+  if (laju.size > 10_000) {
+    for (const kunci of laju.keys()) {
+      laju.delete(kunci);
+      if (laju.size <= 8_000) break;
+    }
+  }
   return false;
 }
 
@@ -78,9 +94,9 @@ export async function POST(req: Request) {
   }
 
   // Batas laju
-  if (terlaluSering(v.bersih.sesi)) {
+  if (terlaluSering(pelanggan.whatsapp)) {
     return NextResponse.json(
-      { pesan: "Terlalu banyak pesanan dari perangkat ini. Tunggu sebentar." },
+      { pesan: "Terlalu banyak pesanan untuk nomor ini. Tunggu sebentar." },
       { status: 429 }
     );
   }
@@ -99,14 +115,11 @@ export async function POST(req: Request) {
     dibaca tamu ("panggil pelayan"), bukan pesan teknis soal env.
   */
   if (!punyaKunciServer()) {
-    const mode = await statusModeContoh(false);
     return NextResponse.json(
       {
         pesan:
           "Pesanan belum bisa dikirim lewat aplikasi. Silakan panggil pelayan " +
           "untuk mencatat pesanan Anda.",
-        sebab: pesanModeContoh(mode),
-        demo: true,
       },
       { status: 503 }
     );
@@ -114,7 +127,18 @@ export async function POST(req: Request) {
 
   const batasBayarMenit = await ambilBatasBayarMenit();
   const hasil = await buatPesanan({ ...v.bersih, no_wa: pelanggan.whatsapp, batasBayarMenit });
-  if (!hasil.ok) return NextResponse.json({ pesan: hasil.pesan }, { status: 400 });
+  if (!hasil.ok) {
+    const teknis = /database|supabase|postgrest|pgrst|sql|constraint|relation|schema|foreign key|permission denied|ECONN|fetch failed|timed? ?out/i.test(hasil.pesan);
+    if (teknis) console.error("customer order write failed", hasil.pesan);
+    return NextResponse.json(
+      {
+        pesan: teknis
+          ? "Pesanan belum bisa diproses saat ini. Coba lagi sebentar atau panggil pelayan."
+          : hasil.pesan,
+      },
+      { status: teknis ? 503 : 400 }
+    );
+  }
 
   return NextResponse.json(hasil.data);
 }
@@ -159,7 +183,10 @@ export async function GET(req: Request) {
     q: `select=id,sesi_id,nomor,status,created_at,total_item,status_bayar,kedaluwarsa_at,tagihan_id&no_wa=eq.${encodeURIComponent(pelanggan.whatsapp)}&order=created_at.desc&limit=40`,
   });
 
-  if (!res.ok) return NextResponse.json({ pesan: res.pesan, pesanan: [] }, { status: 200 });
+  if (!res.ok) {
+    console.error("customer order list failed", res.pesan);
+    return NextResponse.json({ pesan: "Riwayat pesanan sementara tidak dapat dimuat.", pesanan: [] }, { status: 503 });
+  }
   /*
     Total tagihan ikut dikirim untuk pesanan yang menunggu bayar: portal
     menampilkannya di layar pembayaran, dan mengambilnya satu per satu

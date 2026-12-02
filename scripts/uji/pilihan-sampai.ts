@@ -77,6 +77,7 @@ const lunasi = async (pesananId: number) => {
 await post("/api/order/kasir", { aksi: "reset_demo" });
 
 // Pesanan dengan add-on + catatan, supaya terlihat keduanya tidak tertukar.
+const waUji = "08" + String(Date.now()).slice(-8) + String(Math.floor(Math.random() * 10));
 const r = await post("/api/order/pesanan", {
   meja: "9",
   sesi: "sampai-" + Date.now(),
@@ -87,7 +88,7 @@ const r = await post("/api/order/pesanan", {
     400 dan seluruh 14 cek di bawahnya gagal — bukan karena pilihan/add-on
     rusak, melainkan karena pesanannya tidak pernah dibuat.
   */
-  no_wa: "081234567890",
+  no_wa: waUji,
   lewatiJamBuka: true,
   items: [
     { menu_id: 3, jumlah: 1, catatan: "tanpa bawang", pilihan: ["Salted Egg"] },
@@ -140,7 +141,7 @@ const polos = await post("/api/order/pesanan", {
   meja: "9",
   sesi: "polos-" + Date.now(),
   nama: "Tamu",
-  no_wa: "081234567891",
+  no_wa: waUji,
   lewatiJamBuka: true,
   items: [{ menu_id: 1, jumlah: 1, catatan: null, pilihan: [] }],
 });

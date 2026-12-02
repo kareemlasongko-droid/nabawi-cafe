@@ -149,7 +149,12 @@ async function main() {
   cek(`admin: ${TAB_ADMIN.length} tujuan tampil (${TAB_ADMIN.join(", ")})`, hilangAdmin.length === 0, hilangAdmin.join(", "));
   cek("admin: tepat satu tujuan aktif", (navAdmin.match(/aria-current="page"/g) ?? []).length === 1);
   cek("admin: kolom isi aman di samping sidebar", /min-w-0 flex-1/.test(adminHtml));
-  cek("admin: katalog menu berbentuk kartu responsif", sumberAdmin.includes("<ul className=\"grid grid-cols-1 gap-3") && sumberAdmin.includes("<li"));
+  cek(
+    "admin: katalog menu berbentuk kartu yang menyesuaikan layar",
+    sumberAdmin.includes("<ul className=\"space-y-3 p-3\"") &&
+      sumberAdmin.includes("group flex min-w-0 overflow-hidden rounded-[0.875rem] border") &&
+      sumberAdmin.includes("w-20 shrink-0") && sumberAdmin.includes("sm:w-32"),
+  );
   cek("admin: kartu menampilkan foto produk dari foto_url", sumberAdmin.includes("src={m.foto_url}") && sumberAdmin.includes("object-cover"));
   cek("admin: foto produk dapat diatur di editor menu", sumberAdmin.includes("URL foto produk") && sumberAdmin.includes("foto_url: fotoUrl.trim() || null"));
   cek("admin: kartu menu menampilkan HPP bahan +10%", sumberAdmin.includes("TAMBAHAN_HPP_PERSEN") && sumberAdmin.includes("hppDenganTambahan(dataHpp.hpp)"));

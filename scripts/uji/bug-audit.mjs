@@ -29,11 +29,13 @@ function cek(nama, syarat, detail = "") {
 }
 
 const json = (p, opsi) => fetch(BASE + p, opsi).then(async (r) => ({ status: r.status, data: await r.json() }));
+const waAudit = "08" + String(Date.now()).slice(-8) + String(Math.floor(Math.random() * 10));
+const tamuAudit = { nama: "Tamu Audit", no_wa: waAudit, lewatiJamBuka: true };
 const kirim = (body) =>
   json("/api/order/pesanan", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...tamuAudit, ...body }),
   });
 
 
@@ -83,7 +85,7 @@ async function main() {
     sesi: "audit-palsu-" + Date.now(),
     items: [{ menu_id: 999999, jumlah: 1 }],
   });
-  cek("menu_id tidak dikenal ditolak", palsu.status === 400, palsu.data.pesan);
+  cek("menu_id tidak dikenal ditolak oleh validasi menu", palsu.status === 400 && /menu.*tidak dikenal/i.test(palsu.data.pesan), palsu.data.pesan);
 
   // ── 2. jumlah desimal ───────────────────────────────────────────
   // Math.floor diam-diam mengubah 1,9 menjadi 2 porsi.
@@ -92,7 +94,7 @@ async function main() {
     sesi: "audit-desimal-" + Date.now(),
     items: [{ menu_id: contoh.id, jumlah: 1.9 }],
   });
-  cek("jumlah desimal ditolak", desimal.status === 400, desimal.data.pesan);
+  cek("jumlah desimal ditolak oleh validasi jumlah", desimal.status === 400 && /jumlah item harus bilangan bulat/i.test(desimal.data.pesan), desimal.data.pesan);
 
   /*
     Sejak alur prabayar, `nama` dan `no_wa` WAJIB. Uji ini ditulis sebelum
@@ -100,7 +102,7 @@ async function main() {
     pemesan wajib diisi" — bukan karena jumlahnya salah. Data tamu
     dilengkapi di sini supaya yang diuji tetap JUMLAH, bukan validasi nama.
   */
-  const tamu = { nama: "Tamu Audit", no_wa: "081200009090", lewatiJamBuka: true };
+  const tamu = { nama: "Tamu Audit", no_wa: waAudit, lewatiJamBuka: true };
   const bulat = await kirim({
     meja: "1",
     sesi: "audit-bulat-" + Date.now(),

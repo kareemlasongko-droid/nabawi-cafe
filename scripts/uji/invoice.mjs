@@ -31,6 +31,7 @@ const TABEL = {
 };
 
 let urut = 5000;
+let gagalTabel = null;
 
 function cocok(baris, q) {
   for (const bagian of q.split("&")) {
@@ -64,6 +65,10 @@ const server = createServer(async (req, res) => {
   if (!tabel) {
     res.statusCode = 404;
     return res.end(JSON.stringify({ message: `tabel ${nama} tidak ada` }));
+  }
+  if (nama === gagalTabel) {
+    res.statusCode = 500;
+    return res.end(JSON.stringify({ message: `kegagalan tiruan pada ${nama}` }));
   }
   if (req.method === "GET") return res.end(JSON.stringify(tabel.filter((b) => cocok(b, q))));
   if (req.method === "POST") {
@@ -246,6 +251,16 @@ if (b.ok) {
   cek("nama kosong tidak jadi teks 'null'", b.data.nama_pemesan === null);
   cek("tanpa pilihan → array kosong, bukan null", Array.isArray(b.data.items[0].pilihan) && b.data.items[0].pilihan.length === 0);
 }
+
+// ═══ Gangguan database: jangan mencetak total yang tampak sah tapi salah ═══
+console.log("\n── Ketahanan invoice terhadap gangguan database ──");
+gagalTabel = "tagihan";
+const gagalBacaTagihan = await ambilInvoice(1, { sesi: "sesi-rani" });
+cek("gagal membaca tagihan tidak jatuh ke subtotal item palsu", gagalBacaTagihan.ok === false && gagalBacaTagihan.status === 503);
+gagalTabel = "pembayaran";
+const gagalBacaPembayaran = await ambilInvoice(1, { sesi: "sesi-rani" });
+cek("gagal membaca pembayaran tidak membuat invoice setengah lengkap", gagalBacaPembayaran.ok === false && gagalBacaPembayaran.status === 503);
+gagalTabel = null;
 
 // ═══ Label & waktu ═════════════════════════════════════════════════════
 console.log("\n── Label & waktu ──");

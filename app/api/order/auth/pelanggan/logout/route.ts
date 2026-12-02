@@ -13,7 +13,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ pesan: "Asal permintaan tidak sah." }, { status: 403 });
   }
 
-  await hapusSesiPelanggan(req);
+  const dicabut = await hapusSesiPelanggan(req);
+  if (!dicabut) {
+    return NextResponse.json({ pesan: "Sesi belum berhasil dicabut. Coba lagi." }, { status: 503 });
+  }
   const res = NextResponse.json({ ok: true });
   hapusCookieSesi(res, COOKIE_PELANGGAN, req);
   return res;
