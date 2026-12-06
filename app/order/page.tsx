@@ -183,19 +183,19 @@ function LayarPesan({
   labelKembali?: string;
 }) {
   return (
-    <main className="grid min-h-dvh place-items-center bg-cream-200 px-6">
+    <main className="grid min-h-dvh place-items-center bg-cream-50 px-6">
       <div className="w-full max-w-sm">
-        <div className="rounded-2xl border border-ink-900/10 bg-cream-50 p-5">
-          <p className="text-[0.625rem] font-bold uppercase tracking-[0.16em] text-ink-500">
+        <div className="rounded-2xl border border-bersih-200 bg-bersih-0 p-5 shadow-[0_1px_2px_rgb(22_19_15/0.04)]">
+          <p className="text-[0.6875rem] font-bold uppercase tracking-[0.16em] text-tinta-500">
             Nabawi Cafe &amp; Resto
           </p>
-          <h1 className="mt-1 text-[1.125rem] font-extrabold leading-tight text-ink-900">
+          <h1 className="mt-1 text-[1.125rem] font-extrabold leading-tight text-tinta-900">
             {judul}
           </h1>
-          <p className="mt-2 text-[0.8125rem] leading-relaxed text-ink-700">{isi}</p>
+          <p className="mt-2 text-[0.8125rem] leading-relaxed text-tinta-700">{isi}</p>
           <a
             href={kembaliKe}
-            className="mt-4 flex h-11 items-center justify-center rounded-xl border border-ink-900/15 text-[0.8125rem] font-bold text-ink-900"
+            className="mt-4 flex h-11 items-center justify-center rounded-xl border border-bersih-200 bg-bersih-50 text-[0.8125rem] font-bold text-tinta-900 transition hover:bg-bersih-100"
           >
             {labelKembali}
           </a>

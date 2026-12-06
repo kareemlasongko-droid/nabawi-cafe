@@ -86,7 +86,7 @@ export function NavBawahStaf({
                   */}
                   {typeof lencana === "number" && lencana > 0 && (
                     <span
-                      className="absolute -right-2 -top-1.5 grid min-w-[1rem] place-items-center rounded-full bg-sela-700 px-1 text-[0.5625rem] font-extrabold leading-[1rem] text-white tabular-nums"
+                      className="absolute -right-2 -top-1.5 grid min-w-[1.125rem] place-items-center rounded-full bg-sela-700 px-1 text-[0.6875rem] font-extrabold leading-[1.125rem] text-white tabular-nums"
                       aria-hidden="true"
                     >
                       {lencana > 9 ? "9+" : lencana}
@@ -110,7 +110,7 @@ export function NavBawahStaf({
                   elipsis, karena "Penjua…" lebih buruk daripada huruf
                   yang sedikit lebih kecil.
                 */}
-                <span className="block w-full whitespace-nowrap text-center text-[clamp(0.5625rem,2.6vw,0.6875rem)] leading-tight">
+                <span className="block w-full whitespace-nowrap text-center text-[0.6875rem] leading-tight">
                   {label}
                 </span>
                 {typeof lencana === "number" && lencana > 0 && (

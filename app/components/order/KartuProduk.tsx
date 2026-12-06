@@ -99,7 +99,7 @@ export function KartuProduk({
         {foto_url && <img src={foto_url} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }} className="absolute inset-0 size-full object-cover" />}
 
         {rekomendasi && tersedia && (
-          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full bg-cream-50/95 px-1.5 py-0.5 text-[0.625rem] font-bold text-sela-800 shadow-sm backdrop-blur">
+          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full bg-cream-50/95 px-1.5 py-0.5 text-[0.6875rem] font-bold text-sela-800 shadow-sm backdrop-blur">
             <svg viewBox="0 0 20 20" className="size-2.5" fill="currentColor" aria-hidden="true">
               <path d="M10 2.5l2.3 4.7 5.2.8-3.8 3.6.9 5.1-4.6-2.4-4.6 2.4.9-5.1L2.5 8l5.2-.8z" />
             </svg>
@@ -130,15 +130,15 @@ export function KartuProduk({
           dua baris teks abu-abu di bawah nama menghabiskan ruang yang
           lebih berguna untuk harga dan tombol.
         */}
-        <p className="flex items-center gap-1 truncate text-[0.625rem] leading-none text-tinta-500">
+        <p className="flex items-center gap-1 truncate text-[0.6875rem] leading-none text-tinta-500">
           <span className="truncate">{kategori || "Tanpa kategori"}</span>
           {jumlahPilihan > 0 && (
-            <span className="shrink-0 rounded bg-bersih-200 px-1 py-0.5 font-bold">
+            <span className="shrink-0 rounded bg-bersih-200 px-1.5 py-0.5 font-bold">
               {jumlahPilihan} pilihan
             </span>
           )}
         </p>
-        {deskripsi.trim() && <p className="line-clamp-2 text-[0.6875rem] leading-snug text-tinta-500">{deskripsi}</p>}
+        {deskripsi.trim() && <p className="line-clamp-2 text-[0.75rem] leading-snug text-tinta-500">{deskripsi}</p>}
 
         {/*
           Harga + aksi satu baris, rata bawah (`mt-auto`) supaya semua
@@ -164,7 +164,7 @@ export function KartuProduk({
               aria-label={tersedia ? `Tandai ${nama} habis` : `Tandai ${nama} tersedia`}
               aria-pressed={tersedia}
               className={[
-                "grid size-10 place-items-center rounded-[0.375rem] border transition disabled:opacity-50",
+                "grid size-11 place-items-center rounded-[0.375rem] border transition disabled:opacity-50",
                 tersedia
                   ? "border-daun-100 bg-daun-100 text-forest-700 hover:bg-daun-100/70"
                   : "border-sela-200 bg-sela-50 text-sela-800 hover:bg-sela-100",
@@ -177,7 +177,7 @@ export function KartuProduk({
               type="button"
               onClick={onUbah}
               aria-label={`Ubah ${nama}`}
-              className="grid size-10 place-items-center rounded-[0.375rem] border border-bersih-200 bg-bersih-100 text-tinta-700 transition hover:bg-bersih-200"
+              className="grid size-11 place-items-center rounded-[0.375rem] border border-bersih-200 bg-bersih-100 text-tinta-700 transition hover:bg-bersih-200"
             >
               <IkonUbah />
             </button>

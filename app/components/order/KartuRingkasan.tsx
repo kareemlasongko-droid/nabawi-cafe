@@ -133,37 +133,37 @@ export function KartuRingkasan({
             separuh baris: ia satu-satunya angka yang dibaca dengan jari
             menunjuk layar. */}
         <div className="rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-3 shadow-[0_1px_2px_rgb(22_19_15/0.04)] sm:col-span-2 xl:col-span-1">
-          <p className="text-[0.625rem] font-bold uppercase tracking-wider text-tinta-500">
+          <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
             Omzet hari ini
           </p>
           <p className="mt-1 text-[1.75rem] font-extrabold leading-none tabular-nums text-forest-900 sm:text-[2rem]">
             {rupiah(r.omzet)}
           </p>
-          <p className="mt-2 text-[0.6875rem] leading-snug text-tinta-500">
+          <p className="mt-2 text-[0.75rem] leading-snug text-tinta-500">
             Dari total tagihan lunas · bukan uang yang diserahkan tamu
           </p>
         </div>
 
         <div className="rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-3 shadow-[0_1px_2px_rgb(22_19_15/0.04)]">
-          <p className="text-[0.625rem] font-bold uppercase tracking-wider text-tinta-500">
+          <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
             Pesanan lunas
           </p>
           <p className="mt-1 text-[1.75rem] font-extrabold leading-none tabular-nums text-tinta-900">
             {r.jumlah_pesanan}
           </p>
-          <p className="mt-2 text-[0.6875rem] leading-snug text-tinta-500">
+          <p className="mt-2 text-[0.75rem] leading-snug text-tinta-500">
             Rata-rata {rupiah(r.rata_rata)} · {r.item} item terjual
           </p>
         </div>
 
         <div className="rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-3 shadow-[0_1px_2px_rgb(22_19_15/0.04)]">
-          <p className="text-[0.625rem] font-bold uppercase tracking-wider text-tinta-500">
+          <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
             Tunai
           </p>
           <p className="mt-1 text-[1.25rem] font-extrabold leading-none tabular-nums text-tinta-900">
             {rupiah(r.tunai)}
           </p>
-          <p className="mt-2 text-[0.6875rem] leading-snug text-tinta-500">
+          <p className="mt-2 text-[0.75rem] leading-snug text-tinta-500">
             Non-tunai {rupiah(r.nontunai)}
           </p>
         </div>
@@ -176,20 +176,20 @@ export function KartuRingkasan({
         */}
         {r.belum_bayar > 0 ? (
           <div className="rounded-[0.875rem] border border-sela-500/40 bg-sela-50 p-3">
-            <p className="text-[0.625rem] font-bold uppercase tracking-wider text-sela-800">
+            <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-sela-800">
               Belum dibayar
             </p>
             <p className="mt-1 text-[1.25rem] font-extrabold leading-none tabular-nums text-sela-800">
               {rupiah(r.nilai_belum_bayar)}
             </p>
-            <p className="mt-2 text-[0.6875rem] leading-snug text-sela-800/80">
+            <p className="mt-2 text-[0.75rem] leading-snug text-sela-800/85">
               {r.belum_bayar} pesanan menunggu kasir · tidak masuk omzet
             </p>
           </div>
         ) : null}
       </div>
 
-      <p className="mt-2 text-[0.625rem] leading-snug text-tinta-500">
+      <p className="mt-2 text-[0.75rem] leading-snug text-tinta-500">
         Sejak 00.00 WIB. Pesanan yang belum dibayar tidak masuk omzet.
       </p>
     </div>
@@ -209,7 +209,7 @@ function Angka({
 }) {
   return (
     <span className="inline-flex items-baseline gap-1">
-      <span className="text-[0.625rem] font-bold uppercase tracking-wider text-tinta-500">
+      <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
         {label}
       </span>
       <span

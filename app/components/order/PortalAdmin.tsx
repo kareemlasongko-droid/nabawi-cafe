@@ -621,9 +621,9 @@ export function PortalAdmin({
           <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4">
             <aside aria-label="Kategori menu" className="sticky top-20 max-h-[calc(100dvh-6rem)] self-start overflow-y-auto overscroll-contain border-r border-bersih-200 pr-1.5 [scrollbar-width:thin] sm:pr-2">
               <div className="space-y-1">
-                <button type="button" onClick={() => { setKategoriSaring("semua"); setHalamanMenu(1); }} aria-pressed={kategoriSaring === "semua"} className={`min-h-10 w-full rounded-lg px-2 py-2 text-left text-xs font-bold ${kategoriSaring === "semua" ? "bg-forest-900 text-cream-50" : "text-tinta-700 hover:bg-bersih-100"}`}>Semua</button>
+                <button type="button" onClick={() => { setKategoriSaring("semua"); setHalamanMenu(1); }} aria-pressed={kategoriSaring === "semua"} className={`min-h-11 w-full rounded-lg px-2 py-2 text-left text-xs font-bold ${kategoriSaring === "semua" ? "bg-forest-900 text-cream-50" : "text-tinta-700 hover:bg-bersih-100"}`}>Semua</button>
                 {awal.kategori.map((k) => (
-                  <button key={k.id} type="button" onClick={() => { setKategoriSaring(kategoriSaring === k.id ? "semua" : k.id); setHalamanMenu(1); }} aria-pressed={kategoriSaring === k.id} className={`min-h-10 w-full rounded-lg px-2 py-2 text-left text-xs font-bold leading-tight sm:px-3 ${kategoriSaring === k.id ? "bg-forest-900 text-cream-50" : "text-tinta-700 hover:bg-bersih-100"}`}>{k.nama}</button>
+                  <button key={k.id} type="button" onClick={() => { setKategoriSaring(kategoriSaring === k.id ? "semua" : k.id); setHalamanMenu(1); }} aria-pressed={kategoriSaring === k.id} className={`min-h-11 w-full rounded-lg px-2 py-2 text-left text-xs font-bold leading-tight sm:px-3 ${kategoriSaring === k.id ? "bg-forest-900 text-cream-50" : "text-tinta-700 hover:bg-bersih-100"}`}>{k.nama}</button>
                 ))}
               </div>
             </aside>
@@ -660,7 +660,7 @@ export function PortalAdmin({
                   type="button"
                   onClick={() => setCari("")}
                   aria-label="Hapus kata pencarian"
-                  className="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full text-tinta-500 transition active:bg-bersih-100"
+                  className="absolute right-0.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full text-tinta-500 transition active:bg-bersih-100"
                 >
                   <IkonCariHapus className="size-4" />
                 </button>
@@ -854,7 +854,7 @@ export function PortalAdmin({
                               type="button"
                               onClick={() => void terbitkanMenu(m.id)}
                               disabled={!bisaUbah || sibuk}
-                              className="inline-flex h-10 items-center justify-center gap-1 rounded-[0.5rem] bg-forest-900 px-2 text-[0.75rem] font-bold text-cream-50 disabled:opacity-50"
+                              className="inline-flex h-11 items-center justify-center gap-1 rounded-[0.5rem] bg-forest-900 px-2 text-[0.75rem] font-bold text-cream-50 disabled:opacity-50"
                             >
                               Terbitkan
                             </button>
@@ -867,7 +867,7 @@ export function PortalAdmin({
                                 window.scrollTo({ top: 0 });
                               }}
                               disabled={!bisaUbah || sibuk}
-                              className="inline-flex h-10 items-center justify-center gap-1 rounded-[0.5rem] bg-amber-100 px-2 text-[0.75rem] font-bold text-amber-900 disabled:opacity-50"
+                              className="inline-flex h-11 items-center justify-center gap-1 rounded-[0.5rem] border border-sela-200 bg-sela-50 px-2 text-[0.75rem] font-bold text-sela-800 disabled:opacity-50"
                             >
                               Lanjutkan resep
                             </button>
@@ -879,7 +879,7 @@ export function PortalAdmin({
                             disabled={!bisaUbah || sibuk}
                             aria-pressed={m.tersedia}
                             className={[
-                              "inline-flex h-10 items-center justify-center gap-1 rounded-[0.5rem] px-2 text-[0.75rem] font-bold transition disabled:opacity-50",
+                              "inline-flex h-11 items-center justify-center gap-1 rounded-[0.5rem] px-2 text-[0.75rem] font-bold transition disabled:opacity-50",
                               m.tersedia ? "bg-daun-100 text-forest-700" : "bg-sela-50 text-sela-800",
                             ].join(" ")}
                           >
@@ -890,7 +890,7 @@ export function PortalAdmin({
                           type="button"
                           onClick={() => setSunting(m)}
                           disabled={!bisaUbah || sibuk}
-                          className="h-10 rounded-[0.5rem] border border-bersih-200 px-2 text-[0.75rem] font-bold text-tinta-700 disabled:opacity-40"
+                          className="h-11 rounded-[0.5rem] border border-bersih-200 px-2 text-[0.75rem] font-bold text-tinta-700 disabled:opacity-40"
                         >
                           Ubah produk
                         </button>
@@ -898,7 +898,7 @@ export function PortalAdmin({
                           type="button"
                           onClick={() => void hapusMenu(m)}
                           disabled={!bisaUbah || sibuk}
-                          className="col-span-2 h-10 rounded-[0.5rem] border border-red-300 px-2 text-[0.75rem] font-bold text-red-800 disabled:opacity-40"
+                          className="col-span-2 h-11 rounded-[0.5rem] border border-sela-200 bg-sela-50 px-2 text-[0.75rem] font-bold text-sela-800 hover:bg-sela-100 disabled:opacity-40"
                         >
                           Hapus menu
                         </button>
@@ -1329,10 +1329,23 @@ function DialogMenu({
   );
   const sah = nama.trim().length > 0 && angka > 0 && !namaPilihanGanda;
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onTutup();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onTutup]);
+
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-tinta-900/50 p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="judul-dialog-menu"
+      className="fixed inset-0 z-50 grid place-items-center bg-tinta-900/50 p-4"
+    >
       <div className="w-full max-w-md rounded-[0.875rem] bg-bersih-0 p-4 shadow-2xl">
-        <h3 className="text-[1.0625rem] font-extrabold text-tinta-900">
+        <h3 id="judul-dialog-menu" className="text-[1.0625rem] font-extrabold text-tinta-900">
           {menu ? "Ubah menu" : "Menu baru"}
         </h3>
         {!menu && (
@@ -1497,7 +1510,7 @@ function DialogMenu({
               setPilihan((d) => (d.length >= 12 ? d : [...d, { nama: "", tambah: "" }]))
             }
             disabled={pilihan.length >= 12}
-            className="mt-2 flex h-11 items-center gap-1 rounded-[0.5rem] border border-dashed border-bersih-300 px-2.5 text-[0.8125rem] font-bold text sm:h-9-tinta-700 disabled:opacity-40"
+            className="mt-2 flex h-11 items-center gap-1 rounded-[0.5rem] border border-dashed border-bersih-300 px-2.5 text-[0.8125rem] font-bold text-tinta-700 disabled:opacity-40 sm:h-10"
           >
             <IkonTambah className="size-3.5" />
             Tambah pilihan

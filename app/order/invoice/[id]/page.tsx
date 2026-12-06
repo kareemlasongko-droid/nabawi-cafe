@@ -81,7 +81,7 @@ export default async function HalamanInvoice({
           <LembarInvoice invoice={hasil.data} dalamModal={false} />
         </div>
 
-        <p className="mt-3 pb-2 text-center text-[0.6875rem] leading-snug text-tinta-500 print:hidden">
+        <p className="mt-3 pb-2 text-center text-[0.75rem] leading-snug text-tinta-500 print:hidden">
           Simpan halaman ini atau tekan &ldquo;Cetak / PDF&rdquo; untuk arsip Anda.
         </p>
       </div>

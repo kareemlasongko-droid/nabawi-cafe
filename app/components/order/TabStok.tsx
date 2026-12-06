@@ -161,10 +161,10 @@ export function TabStok({
             onClick={() => setBagian(k)}
             aria-pressed={bagian === k}
             className={[
-              "h-9 rounded-[0.625rem] px-3 text-[0.8125rem] font-bold",
+              "h-11 rounded-[0.625rem] px-3.5 text-[0.8125rem] font-bold transition",
               bagian === k
                 ? "bg-forest-900 text-cream-50"
-                : "border border-bersih-200 text-tinta-700",
+                : "border border-bersih-200 text-tinta-700 hover:bg-bersih-100",
             ].join(" ")}
           >
             {label}
@@ -272,7 +272,7 @@ function BagianBahan() {
         <button
           type="button"
           onClick={() => setFormBuka((b) => !b)}
-          className="tombol-utama h-9 px-3 text-[0.8125rem]"
+          className="tombol-utama h-11 px-4 text-[0.8125rem]"
         >
           {formBuka ? "Tutup" : "+ Bahan"}
         </button>
@@ -350,27 +350,27 @@ function BagianBahan() {
       )}
 
       {bahan && bahan.length > 0 && (
-        <section className="rounded-[0.875rem] border border-amber-200 bg-amber-50 p-3">
-          <h3 className="text-[0.75rem] font-extrabold text-amber-900">Hampir habis · {hampirHabis.length}</h3>
+        <section className="rounded-[0.875rem] border border-sela-200 bg-sela-50/70 p-3">
+          <h3 className="text-[0.75rem] font-extrabold text-sela-800">Hampir habis · {hampirHabis.length}</h3>
           {hampirHabis.length > 0 ? (
             <ul className="mt-2 grid gap-2 sm:grid-cols-2">
               {hampirHabis.map((b) => (
-                <li key={b.id} className="rounded-[0.625rem] border border-amber-200 bg-white p-3">
+                <li key={b.id} className="rounded-[0.625rem] border border-sela-200 bg-white p-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="truncate text-[0.8125rem] font-bold text-tinta-900">{b.nama}</p>
-                    <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[0.625rem] font-extrabold text-amber-900">
+                    <span className="shrink-0 rounded-full bg-sela-100 px-2 py-0.5 text-[0.6875rem] font-extrabold text-sela-800">
                       Hampir habis
                     </span>
                   </div>
-                  <p className="mt-1 text-[0.6875rem] text-tinta-700">
+                  <p className="mt-1 text-[0.75rem] text-tinta-700">
                     Stok {fmt(b.stok)} {b.satuan} · minimum {fmt(b.stok_minimum)} {b.satuan}
                   </p>
-                  <p className="mt-0.5 text-[0.625rem] text-tinta-500">{b.kategori || "Lainnya"}</p>
+                  <p className="mt-0.5 text-[0.6875rem] text-tinta-500">{b.kategori || "Lainnya"}</p>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="mt-1 text-[0.75rem] text-amber-900">Tidak ada bahan aktif yang hampir habis.</p>
+            <p className="mt-1 text-[0.75rem] text-sela-800">Tidak ada bahan aktif yang hampir habis.</p>
           )}
         </section>
       )}
@@ -384,14 +384,14 @@ function BagianBahan() {
                 <li key={b.id} className="rounded-[0.625rem] border border-sela-200 bg-white p-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="truncate text-[0.8125rem] font-bold text-tinta-900">{b.nama}</p>
-                    <span className="shrink-0 rounded-full bg-sela-700 px-2 py-0.5 text-[0.625rem] font-extrabold text-white">
+                    <span className="shrink-0 rounded-full bg-sela-700 px-2 py-0.5 text-[0.6875rem] font-extrabold text-white">
                       Habis
                     </span>
                   </div>
-                  <p className="mt-1 text-[0.6875rem] text-tinta-700">
+                  <p className="mt-1 text-[0.75rem] text-tinta-700">
                     Stok {fmt(b.stok)} {b.satuan} · minimum {fmt(b.stok_minimum)} {b.satuan}
                   </p>
-                  <p className="mt-0.5 text-[0.625rem] text-tinta-500">{b.kategori || "Lainnya"}</p>
+                  <p className="mt-0.5 text-[0.6875rem] text-tinta-500">{b.kategori || "Lainnya"}</p>
                 </li>
               ))}
             </ul>
@@ -434,13 +434,13 @@ function BagianBahan() {
                     <p className="truncate text-[0.8125rem] font-bold text-tinta-900">{b.nama}</p>
                     <span
                       className={[
-                        "shrink-0 rounded px-1 py-px text-[0.5625rem] font-extrabold uppercase",
+                        "shrink-0 rounded px-1.5 py-0.5 text-[0.6875rem] font-extrabold uppercase",
                         !b.aktif
                           ? "bg-bersih-200 text-tinta-700"
                           : b.status === "habis"
                             ? "bg-sela-700 text-white"
                             : b.status === "kritis"
-                              ? "bg-amber-100 text-amber-900"
+                              ? "bg-sela-100 text-sela-800"
                               : b.status === "belum_dicatat"
                                 ? "bg-bersih-200 text-tinta-700"
                                 : "bg-daun-100 text-forest-700",
@@ -449,20 +449,20 @@ function BagianBahan() {
                       {!b.aktif ? "nonaktif" : b.status === "belum_dicatat" ? "belum dicatat" : b.status}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-[0.6875rem] text-tinta-500">
+                  <p className="mt-0.5 text-[0.75rem] text-tinta-500">
                     Stok {fmt(b.stok)} {b.satuan} · beli {rupiah(b.harga_satuan)}/{b.satuan} · min {fmt(b.stok_minimum)}
                   </p>
-                  <p className="mt-0.5 text-[0.625rem] text-tinta-500">
+                  <p className="mt-0.5 text-[0.6875rem] text-tinta-500">
                     Efektif {rupiah(hargaEfektif(b.harga_satuan, b.yield_persen))}/{b.satuan} siap pakai
                   </p>
-                  <label className="mt-1 inline-flex items-center gap-1.5 text-[0.625rem] text-tinta-500">
+                  <label className="mt-1 inline-flex items-center gap-1.5 text-[0.6875rem] text-tinta-500">
                     Kategori
                     <select
                       aria-label={`Kategori ${b.nama}`}
                       value={b.kategori || "Lainnya"}
                       disabled={kategoriSibuk === b.id}
                       onChange={(e) => ubahKategori(b, e.target.value)}
-                      className="rounded border border-bersih-200 bg-white px-1.5 py-1 text-[0.6875rem] text-tinta-800 disabled:opacity-60"
+                      className="h-9 rounded border border-bersih-200 bg-white px-2 text-[0.75rem] text-tinta-800 disabled:opacity-60"
                     >
                       {KATEGORI_BAHAN.map((pilihan) => <option key={pilihan} value={pilihan}>{pilihan}</option>)}
                     </select>
@@ -550,7 +550,7 @@ function FormBahan({
         <Isian label="Stok minimum" nilai={minimum} ubah={setMinimum} tempat="500" angka />
         <Isian label="Stok awal" nilai={awal} ubah={setAwal} tempat="1000" angka />
       </div>
-      <p className="mt-2 text-[0.625rem] leading-snug text-tinta-500">
+      <p className="mt-2 text-[0.75rem] leading-snug text-tinta-500">
         Harga berjalan hanya diisi dari buku pembelian supplier. Yield 1–100% menghitung porsi siap
         pakai; contoh Yield 80% membuat biaya efektif 1,25× harga beli.
       </p>
@@ -558,7 +558,7 @@ function FormBahan({
         type="button"
         onClick={simpan}
         disabled={sibuk}
-        className="tombol-utama mt-2 h-10 w-full text-[0.8125rem] disabled:opacity-50"
+        className="tombol-utama mt-2 h-11 w-full text-[0.8125rem] disabled:opacity-50"
       >
         {sibuk ? "Menyimpan…" : "Simpan bahan"}
       </button>
@@ -603,7 +603,7 @@ function YieldKecil({ bahan, onSelesai }: { bahan: Bahan; onSelesai: () => void 
   };
 
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[0.625rem] text-tinta-500">
+    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[0.6875rem] text-tinta-500">
       <label className="inline-flex items-center gap-1">
         Yield %
         <input
@@ -614,14 +614,14 @@ function YieldKecil({ bahan, onSelesai }: { bahan: Bahan; onSelesai: () => void 
           value={nilai}
           onChange={(e) => setNilai(e.target.value)}
           aria-label={`Yield siap pakai ${bahan.nama} dalam persen`}
-          className="h-7 w-16 rounded border border-bersih-200 px-1.5 text-right text-[0.6875rem] text-tinta-900"
+          className="h-9 w-16 rounded border border-bersih-200 px-2 text-right text-[0.75rem] text-tinta-900"
         />
       </label>
       <button
         type="button"
         onClick={() => void simpan()}
         disabled={sibuk || Number(nilai) === (bahan.yield_persen ?? 100)}
-        className="h-7 rounded border border-bersih-200 px-2 font-bold text-tinta-700 disabled:opacity-40"
+        className="h-9 rounded border border-bersih-200 px-2.5 font-bold text-tinta-700 disabled:opacity-40"
       >
         {sibuk ? "Menyimpan…" : "Simpan yield"}
       </button>
@@ -722,12 +722,12 @@ function OpnameKecil({
           onClick={batal}
           disabled={sibuk}
           aria-label={`Batalkan opname ${bahan.nama}`}
-          className="h-11 sm:h-8 shrink-0 rounded-[0.5rem] border border-bersih-200 px-2 text-[0.75rem] sm:text-[0.625rem] font-bold text-tinta-700 disabled:opacity-50"
+          className="h-11 sm:h-8 shrink-0 rounded-[0.5rem] border border-bersih-200 px-2 text-[0.75rem] sm:text-[0.6875rem] font-bold text-tinta-700 disabled:opacity-50"
         >
           Batal
         </button>
       </div>
-      {pesan && <p className="mt-1 text-[0.625rem] leading-snug text-tinta-500">{pesan}</p>}
+      {pesan && <p className="mt-1 text-[0.6875rem] leading-snug text-tinta-500">{pesan}</p>}
     </div>
   );
 }
@@ -909,24 +909,24 @@ function BagianResep({
                       <div className="flex min-w-0 items-start justify-between gap-2">
                         <div className="min-w-0">
                           <h3 className="line-clamp-2 text-[0.9375rem] font-extrabold leading-snug text-tinta-900">{m.nama}</h3>
-                          <span className="mt-1 inline-flex max-w-full rounded-full bg-bersih-100 px-2 py-0.5 text-[0.625rem] font-bold text-tinta-600">
+                          <span className="mt-1 inline-flex max-w-full rounded-full bg-bersih-100 px-2 py-0.5 text-[0.6875rem] font-bold text-tinta-600">
                             <span className="truncate">{namaKategori(m.kategori_id)}</span>
                           </span>
                         </div>
                         <span className={[
-                          "shrink-0 rounded-full px-2 py-1 text-[0.625rem] font-extrabold",
-                          adaResep ? "bg-daun-100 text-forest-900" : "bg-amber-100 text-amber-900",
+                          "shrink-0 rounded-full px-2 py-1 text-[0.6875rem] font-extrabold",
+                          adaResep ? "bg-daun-100 text-forest-900" : "bg-sela-50 text-sela-800 border border-sela-200",
                         ].join(" ")}>
                           {adaResep ? `${m.jumlah_bahan} bahan` : "Perlu resep"}
                         </span>
                       </div>
                       <div className="mt-auto grid grid-cols-2 gap-2 border-t border-bersih-100 pt-2">
                         <span className="flex flex-col gap-0.5">
-                          <span className="text-[0.625rem] font-bold uppercase tracking-wider text-tinta-500">Harga jual</span>
+                          <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">Harga jual</span>
                           <span className="text-[0.8125rem] font-extrabold tabular-nums text-tinta-900">{rupiah(m.harga)}</span>
                         </span>
                         <span className="flex flex-col gap-0.5">
-                          <span className="text-[0.625rem] font-bold uppercase tracking-wider text-tinta-500">HPP / porsi</span>
+                          <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">HPP / porsi</span>
                           <span className="text-[0.8125rem] font-extrabold tabular-nums text-forest-900">{rupiah(m.hpp)}</span>
                         </span>
                       </div>
@@ -1123,13 +1123,13 @@ function EditorResep({
       </div>
 
       {menuDraf && (
-        <p className="mt-1 rounded bg-amber-50 px-2 py-1 text-[0.6875rem] leading-snug text-amber-900">
+        <p className="mt-1 rounded border border-sela-200 bg-sela-50 px-2 py-1 text-[0.75rem] leading-snug text-sela-800">
           Menu ini masih draf dan belum tampil untuk pelanggan sampai resep disimpan dan menu diterbitkan.
         </p>
       )}
 
       {resep?.perkiraan && (
-        <p className="mt-1 rounded bg-sela-50 px-2 py-1 text-[0.625rem] leading-snug text-sela-800">
+        <p className="mt-1 rounded bg-sela-50 px-2 py-1 text-[0.75rem] leading-snug text-sela-800">
           Resep ini <strong>perkiraan</strong> — diisi sistem, belum dicocokkan dengan takaran
           dapur. HPP-nya belum bisa dipakai mengambil keputusan harga.
         </p>
@@ -1217,7 +1217,7 @@ function EditorResep({
           className="h-9 w-24 rounded border border-bersih-200 px-2 text-right text-[0.8125rem]"
         />
       </label>
-      <p className="text-[0.625rem] leading-snug text-tinta-500">
+      <p className="text-[0.6875rem] leading-snug text-tinta-500">
         Cadangan biaya kecil yang belum tercatat di bahan; default 0%. Yield sudah menangani susut bahan.
       </p>
 
@@ -1235,25 +1235,25 @@ function EditorResep({
       </div>
 
       {hppDraf.adaKosong && (
-        <p className="mt-1 text-[0.625rem] leading-snug text-sela-800">
+        <p className="mt-1 text-[0.6875rem] leading-snug text-sela-800">
           Ada bahan yang harganya belum diisi — HPP ini <strong>kurang</strong> dari biaya
           sebenarnya. Isi harga lewat pembelian.
         </p>
       )}
 
       {margin !== null && foodCost !== null && (
-        <p className="mt-0.5 text-[0.625rem] text-tinta-500">
+        <p className="mt-0.5 text-[0.6875rem] text-tinta-500">
           Laba kotor {rupiah(menu.harga - hppDraf.total)} · Food Cost {foodCost}% · Gross Margin {margin}%
         </p>
       )}
 
-      {pesan && <p className="mt-1.5 text-[0.6875rem] leading-snug text-tinta-700">{pesan}</p>}
+      {pesan && <p className="mt-1.5 text-[0.75rem] leading-snug text-tinta-700">{pesan}</p>}
 
       <button
         type="button"
         onClick={simpan}
         disabled={sibuk}
-        className="tombol-utama mt-2 h-10 w-full text-[0.8125rem] disabled:opacity-50"
+        className="tombol-utama mt-2 h-11 w-full text-[0.8125rem] disabled:opacity-50"
       >
         {sibuk ? "Menyimpan…" : "Simpan resep"}
       </button>
@@ -1263,7 +1263,7 @@ function EditorResep({
           type="button"
           onClick={() => void hapusResep()}
           disabled={sibuk || terbitkanSibuk}
-          className="mt-2 h-10 w-full rounded-[0.625rem] border border-red-300 px-3 text-[0.8125rem] font-bold text-red-800 disabled:opacity-50"
+          className="mt-2 h-11 w-full rounded-[0.625rem] border border-sela-200 bg-sela-50 px-3 text-[0.8125rem] font-bold text-sela-800 hover:bg-sela-100 disabled:opacity-50"
         >
           {sibuk ? "Menghapus…" : "Hapus seluruh resep"}
         </button>
@@ -1345,7 +1345,7 @@ function BagianCatat() {
         <ul className="divide-y divide-bersih-200 overflow-hidden rounded-[0.875rem] border border-bersih-200 bg-bersih-0">
           {gerakan.map((g) => (
             <li key={g.id} className="flex items-baseline gap-2 px-3 py-1.5">
-              <span className="w-16 shrink-0 text-[0.625rem] font-bold uppercase text-tinta-500">
+              <span className="w-16 shrink-0 text-[0.6875rem] font-bold uppercase text-tinta-500">
                 {LABEL_JENIS[g.jenis] ?? g.jenis}
               </span>
               <span className="min-w-0 flex-1 truncate text-[0.75rem] text-tinta-900">
@@ -1508,7 +1508,7 @@ function FormPembelian({ bahan, onSelesai }: { bahan: Bahan[]; onSelesai: () => 
               ×
             </button>
             {Number(b.jumlah) > 0 && b.total_harga.trim() !== "" && Number.isFinite(Number(b.total_harga)) && (
-              <p className="w-full text-right text-[0.625rem] tabular-nums text-tinta-500">
+              <p className="w-full text-right text-[0.6875rem] tabular-nums text-tinta-500">
                 Harga satuan ≈ {rupiah(Math.round(Number(b.total_harga) / Number(b.jumlah)))}/
                 {bahan.find((x) => x.id === b.bahan_id)?.satuan ?? "satuan"}
               </p>
@@ -1520,7 +1520,7 @@ function FormPembelian({ bahan, onSelesai }: { bahan: Bahan[]; onSelesai: () => 
       <button
         type="button"
         onClick={() => setBaris((l) => [...l, { bahan_id: bahan[0]?.id ?? 0, jumlah: "", total_harga: "" }])}
-        className="mt-1.5 h-11 sm:h-11 w-full sm:h-8 rounded-[0.5rem] border border-dashed border-bersih-200 text-[0.8125rem] font-bold text-tinta-700"
+        className="mt-1.5 h-11 w-full rounded-[0.5rem] border border-dashed border-bersih-200 text-[0.8125rem] font-bold text-tinta-700 sm:h-9"
       >
         + Bahan
       </button>
@@ -1534,13 +1534,13 @@ function FormPembelian({ bahan, onSelesai }: { bahan: Bahan[]; onSelesai: () => 
         </span>
       </div>
 
-      {pesan && <p className="mt-1 text-[0.6875rem] leading-snug text-tinta-700">{pesan}</p>}
+      {pesan && <p className="mt-1 text-[0.75rem] leading-snug text-tinta-700">{pesan}</p>}
 
       <button
         type="button"
         onClick={kirim}
         disabled={sibuk}
-        className="tombol-utama mt-2 h-10 w-full text-[0.8125rem] disabled:opacity-50"
+        className="tombol-utama mt-2 h-11 w-full text-[0.8125rem] disabled:opacity-50"
       >
         {sibuk ? "Menyimpan…" : "Simpan pembelian"}
       </button>
@@ -1693,7 +1693,7 @@ function BagianHpp() {
         </p>
         {/* Label tegas: hanya BAHAN. Menyebutnya "laba" akan membuat
             pemilik mengira tenaga kerja & sewa sudah terhitung. */}
-        <p className="mb-1.5 text-[0.625rem] leading-snug text-tinta-500">
+        <p className="mb-1.5 text-[0.75rem] leading-snug text-tinta-500">
           HPP mencakup bahan siap pakai, Q-Factor dan kemasan — belum termasuk tenaga kerja,
           listrik, sewa, atau penyusutan. Angkanya laba kotor, bukan laba bersih.
         </p>
@@ -1720,7 +1720,7 @@ function BagianHpp() {
                 </span>
               </div>
               {h.hppTidakLengkap > 0 && (
-                <p className="mt-0.5 text-[0.5625rem] text-sela-800">
+                <p className="mt-0.5 text-[0.6875rem] text-sela-800">
                   Termasuk {rupiah(h.hppTidakLengkap)} dari resep yang belum lengkap — laba
                   sebenarnya lebih kecil.
                 </p>
@@ -1750,7 +1750,7 @@ function BagianHpp() {
         </div>
 
         {(belumResep > 0 || perkiraan > 0) && (
-          <p className="mb-1.5 rounded bg-sela-50 px-2 py-1 text-[0.625rem] leading-snug text-sela-800">
+          <p className="mb-1.5 rounded bg-sela-50 px-2 py-1 text-[0.75rem] leading-snug text-sela-800">
             {belumResep > 0 && <>{belumResep} menu belum punya resep. </>}
             {perkiraan > 0 && <>{perkiraan} menu memakai resep perkiraan yang belum diverifikasi.</>}
           </p>
@@ -1758,24 +1758,6 @@ function BagianHpp() {
 
         <ul className="divide-y divide-bersih-200 overflow-hidden rounded-[0.875rem] border border-bersih-200 bg-bersih-0">
           {daftarMenu.slice(0, 80).map((m) => (
-            /*
-              ── NAMA DI ATAS, ANGKA BERLABEL DI BAWAH ──────────────────
-
-              Sebelumnya satu baris memuat nama + tiga kolom angka berlebar
-              tetap (w-16 + w-16 + w-12 = 176px). Di layar 360px itu
-              menyisakan ~110px untuk NAMA MENU — dan nama menu Nabawi
-              ("Crispy Chicken Steak", "Flavoured Latte Panas / Dingin")
-              terpotong di tengah kata.
-
-              Yang lebih buruk: tiga angka berdampingan tanpa label —
-              38.400 · 55.000 · 30% — dan hanya kepala daftar di atas
-              halaman yang menjelaskan urutannya. Begitu digulir, labelnya
-              hilang dan angkanya jadi tiga bilangan tanpa arti.
-
-              Di ponsel sekarang: nama selebar layar, lalu tiga angka
-              BERLABEL di baris kedua. Di layar lebar tetap satu baris,
-              karena di sana kolomnya memang sejajar dan labelnya terbaca.
-            */
             <li
               key={m.menu_id}
               className="grid gap-0.5 px-3 py-2.5 sm:flex sm:items-baseline sm:gap-2 sm:py-1.5"
@@ -1784,19 +1766,14 @@ function BagianHpp() {
                 {m.nama}
               </span>
               {m.jumlah_bahan === 0 ? (
-                <span className="text-[0.75rem] font-bold text-sela-800 sm:shrink-0 sm:text-[0.625rem]">
+                <span className="text-[0.75rem] font-bold text-sela-800 sm:shrink-0 sm:text-[0.6875rem]">
                   tanpa resep
                 </span>
               ) : (
                 <>
-                  {/*
-                    Di ponsel: tiga pasangan label+nilai dalam satu baris
-                    yang bisa membungkus. `flex-1` membuatnya berbagi lebar
-                    rata, jadi tidak ada kolom yang "menang" lebar tetap.
-                  */}
                   <span className="flex gap-3 sm:hidden">
                     <span className="flex flex-col">
-                      <span className="text-[0.5625rem] font-bold uppercase tracking-wider text-tinta-500">
+                      <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
                         HPP
                       </span>
                       <span className="text-[0.8125rem] tabular-nums text-tinta-900">
@@ -1804,7 +1781,7 @@ function BagianHpp() {
                       </span>
                     </span>
                     <span className="flex flex-col">
-                      <span className="text-[0.5625rem] font-bold uppercase tracking-wider text-tinta-500">
+                      <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
                         Harga
                       </span>
                       <span className="text-[0.8125rem] tabular-nums text-tinta-900">
@@ -1812,7 +1789,7 @@ function BagianHpp() {
                       </span>
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="text-[0.5625rem] font-bold uppercase tracking-wider text-tinta-500">
+                      <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
                         Food Cost · Margin
                       </span>
                       <span
@@ -1851,7 +1828,7 @@ function BagianHpp() {
           ))}
         </ul>
         {perkiraan > 0 && (
-          <p className="mt-1 text-[0.5625rem] leading-snug text-tinta-500">
+          <p className="mt-1 text-[0.6875rem] leading-snug text-tinta-500">
             * HPP kurang dari biaya sebenarnya karena ada bahan yang harganya belum diisi.
           </p>
         )}
@@ -1879,7 +1856,7 @@ function Isian({
 }) {
   return (
     <label className={lebar ? "col-span-2" : ""}>
-      <span className="text-[0.625rem] font-bold uppercase tracking-wider text-tinta-500">
+      <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
         {label}
       </span>
       <input
@@ -1887,7 +1864,7 @@ function Isian({
         onChange={(e) => ubah(e.target.value)}
         inputMode={angka ? "numeric" : undefined}
         placeholder={tempat}
-        className="mt-0.5 h-8 w-full rounded-[0.5rem] border border-bersih-200 px-2 text-[0.75rem] outline-none"
+        className="mt-0.5 h-10 w-full rounded-[0.5rem] border border-bersih-200 px-2.5 text-[0.8125rem] outline-none"
       />
     </label>
   );

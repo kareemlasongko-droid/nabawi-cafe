@@ -70,13 +70,13 @@ export function TabMeja({ meja }: { meja: Meja[] }) {
           type="button"
           onClick={() => window.print()}
           disabled={!dasar}
-          className="tombol-utama h-10 px-4 text-[0.8125rem] disabled:opacity-40 print:hidden"
+          className="tombol-utama h-11 px-4 text-[0.8125rem] disabled:opacity-40 print:hidden"
         >
           Cetak semua QR
         </button>
       </div>
 
-      <p className="mb-4 rounded-[0.625rem] border border-bersih-200 bg-cream-50 px-3 py-2 text-[0.6875rem] leading-snug text-tinta-500 print:hidden">
+      <p className="mb-4 rounded-[0.625rem] border border-bersih-200 bg-cream-50 px-3 py-2 text-[0.75rem] leading-snug text-tinta-500 print:hidden">
         Setiap kartu berisi QR untuk satu meja. Setelah nama meja diubah, cetak ulang QR dan ganti label yang lama.
       </p>
 
@@ -101,7 +101,7 @@ export function TabMeja({ meja }: { meja: Meja[] }) {
                 key={m.id}
                 className="flex min-w-0 flex-col items-center rounded-[0.875rem] border border-bersih-200 bg-bersih-0 px-3 py-3 text-center shadow-[0_1px_2px_rgb(22_19_15/0.04)] break-inside-avoid print:border-bersih-300 print:shadow-none"
               >
-                <label className="w-full text-left text-[0.6875rem] font-bold text-tinta-500 print:hidden">
+                <label className="w-full text-left text-[0.75rem] font-bold text-tinta-500 print:hidden">
                   Nama meja
                   <input
                     type="text"
@@ -109,7 +109,7 @@ export function TabMeja({ meja }: { meja: Meja[] }) {
                     maxLength={40}
                     onChange={(e) => setDrafNama((draf) => ({ ...draf, [m.id]: e.target.value }))}
                     disabled={sibukId === m.id}
-                    className="mt-1 h-10 w-full rounded-[0.5rem] border border-bersih-200 bg-cream-50 px-2 text-[0.875rem] font-bold text-tinta-900 outline-none focus:border-forest-700 disabled:opacity-50"
+                    className="mt-1 h-11 w-full rounded-[0.5rem] border border-bersih-200 bg-cream-50 px-2.5 text-[0.875rem] font-bold text-tinta-900 outline-none focus:border-forest-700 disabled:opacity-50"
                   />
                 </label>
                 <p className="hidden text-[1.0625rem] font-extrabold leading-none text-forest-900 print:block">
@@ -119,7 +119,7 @@ export function TabMeja({ meja }: { meja: Meja[] }) {
                   type="button"
                   onClick={() => void simpanNama(m)}
                   disabled={sibukId === m.id || nama.trim() === m.nomor}
-                  className="mt-2 h-9 w-full rounded-[0.5rem] border border-bersih-200 text-[0.6875rem] font-bold text-tinta-700 hover:bg-bersih-100 disabled:opacity-40 print:hidden"
+                  className="mt-2 h-11 w-full rounded-[0.5rem] border border-bersih-200 text-[0.75rem] font-bold text-tinta-700 hover:bg-bersih-100 disabled:opacity-40 print:hidden"
                 >
                   {sibukId === m.id ? "Menyimpan…" : "Simpan nama"}
                 </button>
@@ -131,12 +131,12 @@ export function TabMeja({ meja }: { meja: Meja[] }) {
                     <div className="size-[132px] rounded-[0.5rem] bg-bersih-100" />
                   )}
                 </div>
-                <p className="text-[0.625rem] leading-tight text-tinta-500">Pindai untuk memesan</p>
-                <p className="mt-1 text-[0.625rem] text-tinta-500">
+                <p className="text-[0.6875rem] leading-tight text-tinta-500">Pindai untuk memesan</p>
+                <p className="mt-1 text-[0.6875rem] text-tinta-500">
                   {m.kapasitas} kursi · {m.aktif ? "aktif" : "nonaktif"}
                 </p>
                 {teks && (
-                  <p className="mt-1 w-full break-all font-mono text-[0.5625rem] leading-tight text-tinta-500/80 print:hidden">
+                  <p className="mt-1 w-full break-all font-mono text-[0.6875rem] leading-tight text-tinta-500/80 print:hidden">
                     {teks}
                   </p>
                 )}

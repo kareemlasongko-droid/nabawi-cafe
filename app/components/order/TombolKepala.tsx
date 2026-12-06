@@ -74,7 +74,8 @@ export function TombolKepala({
       aria-expanded={expanded}
       title={judul ?? label}
       className={[
-        "flex h-10 shrink-0 items-center gap-1.5 rounded-[0.625rem] px-2 text-[0.8125rem] font-bold transition-colors sm:px-3",
+        "flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-[0.625rem] px-2.5 text-[0.8125rem] font-bold transition-colors sm:px-3",
+        gelap ? "focus-visible:outline-cream-100" : "",
         dasar,
         className,
       ].join(" ")}

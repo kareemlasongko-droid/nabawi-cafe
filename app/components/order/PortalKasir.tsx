@@ -913,9 +913,9 @@ export function PortalKasir() {
             key={k.kunci}
             type="button"
             onClick={() => setLayar(k.tujuan as typeof layar)}
-            className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 px-3 py-2 text-left transition hover:bg-bersih-100 sm:px-4"
+            className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5 px-3 py-2 text-left transition hover:bg-bersih-100 sm:px-4"
           >
-            <span className="truncate text-[0.625rem] font-bold uppercase tracking-[0.1em] text-tinta-500">
+            <span className="truncate text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-tinta-500">
               {k.label}
             </span>
             <span
@@ -999,7 +999,7 @@ export function PortalKasir() {
                     {sisa ? (
                       <span
                         className={[
-                          "shrink-0 rounded-full px-1.5 py-0.5 text-[0.625rem] font-extrabold tabular-nums leading-none",
+                          "shrink-0 rounded-full px-1.5 py-0.5 text-[0.6875rem] font-extrabold tabular-nums leading-none",
                           sisa.mendesak
                             ? "bg-sela-700 text-white"
                             : "bg-sela-100 text-sela-800",
@@ -1008,7 +1008,7 @@ export function PortalKasir() {
                         {sisa.teks}
                       </span>
                     ) : (
-                      <span className="shrink-0 text-[0.625rem] font-semibold tabular-nums text-tinta-500">
+                      <span className="shrink-0 text-[0.6875rem] font-semibold tabular-nums text-tinta-500">
                         {sejak(p.created_at)}
                       </span>
                     )}
@@ -1048,7 +1048,7 @@ export function PortalKasir() {
                       */}
                       <span
                         className={[
-                          "rounded px-1.5 py-0.5 text-[0.5625rem] font-extrabold uppercase tracking-wider",
+                          "rounded px-1.5 py-0.5 text-[0.6875rem] font-extrabold uppercase tracking-wider",
                           online ? "bg-sela-100 text-sela-800" : "bg-daun-100 text-forest-700",
                         ].join(" ")}
                       >
@@ -1059,19 +1059,19 @@ export function PortalKasir() {
                           href={`https://wa.me/${p.no_wa.replace(/[^0-9]/g, "")}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="rounded px-1.5 py-0.5 text-[0.5625rem] font-bold text-forest-700 underline decoration-dotted hover:bg-daun-100"
+                          className="inline-flex min-h-7 items-center rounded px-1.5 py-0.5 text-[0.6875rem] font-bold text-forest-700 underline decoration-dotted hover:bg-daun-100"
                         >
                           WA
                         </a>
                       )}
                     </p>
 
-                    <div className="mt-auto flex flex-col gap-1 pt-1.5">
+                    <div className="mt-auto flex flex-col gap-1.5 pt-1.5">
                       <button
                         type="button"
                         onClick={() => bayarTunai(p)}
                         disabled={memproses === p.id}
-                        className="tombol-utama h-10 w-full text-[0.8125rem]"
+                        className="tombol-utama h-11 w-full text-[0.8125rem]"
                       >
                         {memproses === p.id ? "Menyimpan…" : "Uang pas"}
                       </button>
@@ -1079,14 +1079,14 @@ export function PortalKasir() {
                         type="button"
                         onClick={() => bukaPelunasan(p.meja_id)}
                         disabled={memproses === p.id}
-                        className="tombol-tenang h-10 w-full text-[0.8125rem]"
+                        className="tombol-tenang h-11 w-full text-[0.8125rem]"
                       >
                         Uang lebih
                       </button>
                       <button
                         type="button"
                         onClick={() => setInvoiceId(p.id)}
-                        className="h-8 w-full rounded text-[0.6875rem] font-bold text-tinta-500 transition hover:bg-bersih-100"
+                        className="h-11 w-full rounded text-[0.75rem] font-bold text-tinta-700 transition hover:bg-bersih-100"
                       >
                         Lihat invoice
                       </button>
@@ -1174,7 +1174,7 @@ export function PortalKasir() {
                   <div className="px-3.5 pt-3">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
-                        <span className="shrink-0 rounded-[0.375rem] bg-sela-700 px-2 py-1 text-[0.625rem] font-extrabold uppercase leading-none tracking-[0.1em] text-white">
+                        <span className="shrink-0 rounded-[0.375rem] bg-sela-700 px-2 py-1 text-[0.6875rem] font-extrabold uppercase leading-none tracking-[0.1em] text-white">
                           Baru
                         </span>
                         <p className="min-w-0 truncate text-[1.25rem] font-extrabold leading-none tracking-[-0.02em] text-forest-900">
@@ -1222,7 +1222,7 @@ export function PortalKasir() {
                             <p className="text-[0.8125rem] font-semibold leading-snug text-tinta-900">
                               {i.nama_saat_pesan}
                               {Array.isArray(i.pilihan) && i.pilihan.length > 0 && (
-                                <span className="ml-1.5 inline-block rounded-[0.25rem] bg-sela-100 px-1.5 py-0.5 align-middle text-[0.5625rem] font-extrabold uppercase leading-none tracking-wide text-sela-800">
+                                <span className="ml-1.5 inline-block rounded-[0.25rem] bg-sela-100 px-1.5 py-0.5 align-middle text-[0.6875rem] font-extrabold uppercase leading-none tracking-wide text-sela-800">
                                   {i.pilihan.map((x) => x.nama).join(" · ")}
                                 </span>
                               )}
@@ -1361,7 +1361,7 @@ export function PortalKasir() {
                               <p className="text-[0.8125rem] font-semibold leading-snug text-tinta-900">
                                 {i.nama_saat_pesan}
                                 {Array.isArray(i.pilihan) && i.pilihan.length > 0 && (
-                                  <span className="ml-1.5 inline-block rounded-[0.25rem] bg-sela-100 px-1.5 py-0.5 align-middle text-[0.5625rem] font-extrabold uppercase leading-none tracking-wide text-sela-800">
+                                  <span className="ml-1.5 inline-block rounded-[0.25rem] bg-sela-100 px-1.5 py-0.5 align-middle text-[0.6875rem] font-extrabold uppercase leading-none tracking-wide text-sela-800">
                                     {i.pilihan.map((x) => x.nama).join(" · ")}
                                   </span>
                                 )}
@@ -1667,14 +1667,14 @@ export function PortalKasir() {
           <div className="grid grid-cols-[5.25rem_minmax(0,1fr)] gap-2 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4">
             <aside aria-label="Kategori menu" className="sticky top-20 max-h-[calc(100dvh-6rem)] self-start overflow-y-auto overscroll-contain border-r border-bersih-200 pr-1 [scrollbar-width:thin] sm:pr-2">
               <div className="space-y-1">
-                <button type="button" onClick={() => setKategoriMenuAktif("semua")} aria-pressed={kategoriMenuAktif === "semua"} className={`min-h-10 w-full rounded-lg px-1.5 py-2 text-left text-[0.6875rem] font-bold sm:px-3 sm:text-xs ${kategoriMenuAktif === "semua" ? "bg-forest-900 text-cream-50" : "text-tinta-700 hover:bg-bersih-100"}`}>Semua</button>
+                <button type="button" onClick={() => setKategoriMenuAktif("semua")} aria-pressed={kategoriMenuAktif === "semua"} className={`min-h-11 w-full rounded-lg px-2 py-2 text-left text-[0.6875rem] font-bold sm:px-3 sm:text-xs ${kategoriMenuAktif === "semua" ? "bg-forest-900 text-cream-50" : "text-tinta-700 hover:bg-bersih-100"}`}>Semua</button>
                 {(data?.kategori ?? []).map((k) => (
-                  <button key={k.id} type="button" onClick={() => setKategoriMenuAktif(k.id)} aria-pressed={kategoriMenuAktif === k.id} className={`min-h-10 w-full rounded-lg px-1.5 py-2 text-left text-[0.6875rem] font-bold leading-tight sm:px-3 sm:text-xs ${kategoriMenuAktif === k.id ? "bg-forest-900 text-cream-50" : "text-tinta-700 hover:bg-bersih-100"}`}>{k.nama}</button>
+                  <button key={k.id} type="button" onClick={() => setKategoriMenuAktif(k.id)} aria-pressed={kategoriMenuAktif === k.id} className={`min-h-11 w-full rounded-lg px-2 py-2 text-left text-[0.6875rem] font-bold leading-tight sm:px-3 sm:text-xs ${kategoriMenuAktif === k.id ? "bg-forest-900 text-cream-50" : "text-tinta-700 hover:bg-bersih-100"}`}>{k.nama}</button>
                 ))}
               </div>
             </aside>
             <div className="min-w-0">
-          <label className="mb-2 flex h-9 items-center gap-2 rounded-[0.5rem] border border-bersih-200 bg-bersih-0 px-2.5">
+          <label className="mb-2 flex h-11 items-center gap-2 rounded-[0.5rem] border border-bersih-200 bg-bersih-0 px-2.5">
             <IkonCari className="size-4 shrink-0 text-tinta-500" />
             <input
               value={cariMenu}
@@ -2157,18 +2157,31 @@ function DialogBayar({
     }
   }
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onTutup();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onTutup]);
+
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-tinta-900/50 p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="judul-pelunasan"
+      className="fixed inset-0 z-50 grid place-items-center bg-tinta-900/50 p-4"
+    >
       <div className="w-full max-w-md rounded-[0.875rem] bg-bersih-0 p-4 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-[1.0625rem] font-extrabold text-tinta-900">Pembayaran meja {meja}</h3>
+            <h3 id="judul-pelunasan" className="text-[1.0625rem] font-extrabold text-tinta-900">Pembayaran meja {meja}</h3>
             <p className="text-[0.8125rem] text-tinta-500">Pembayaran dilakukan setelah makan.</p>
           </div>
           <button
             type="button"
             onClick={onTutup}
-            className="grid size-9 shrink-0 place-items-center rounded-[0.625rem] border border-bersih-200 text-tinta-700"
+            className="grid size-11 shrink-0 place-items-center rounded-[0.625rem] border border-bersih-200 text-tinta-700"
             aria-label="Tutup"
           >
             <IkonSilang className="size-4" />
@@ -2231,7 +2244,7 @@ function DialogBayar({
                     key={v}
                     type="button"
                     onClick={() => setDiterima(String(v))}
-                    className="h-9 rounded-[0.5rem] border border-bersih-200 bg-bersih-100 px-2.5 text-[0.6875rem] font-bold tabular-nums text-tinta-700"
+                    className="h-11 rounded-[0.5rem] border border-bersih-200 bg-bersih-100 px-3 text-[0.75rem] font-bold tabular-nums text-tinta-700"
                   >
                     {v === tagihan.total ? "Uang pas" : rupiah(v)}
                   </button>
@@ -2255,7 +2268,7 @@ function DialogBayar({
           <input
             value={kasir}
             onChange={(e) => simpanKasir(e.target.value)}
-            className="h-10 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-100 px-3 text-[0.8125rem] text-tinta-900 outline-none focus:border-forest-700"
+            className="h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-100 px-3 text-[0.875rem] text-tinta-900 outline-none focus:border-forest-700"
           />
         </div>
 

@@ -197,7 +197,7 @@ export function DaftarRiwayat({
 
   return (
     <div>
-      <label className="mb-2 flex h-10 items-center gap-2 rounded-[0.625rem] border border-bersih-200 bg-bersih-0 px-3">
+      <label className="mb-2 flex h-11 items-center gap-2 rounded-[0.625rem] border border-bersih-200 bg-bersih-0 px-3">
         <span className="sr-only">Cari nomor pesanan atau nama tamu</span>
         <input
           value={cari}
@@ -218,7 +218,7 @@ export function DaftarRiwayat({
               setCari("");
               setHalaman(1);
             }}
-            className="shrink-0 text-[0.6875rem] font-bold text-tinta-500"
+            className="inline-flex h-11 shrink-0 items-center px-2 text-[0.75rem] font-bold text-tinta-700"
           >
             Hapus
           </button>
@@ -240,7 +240,7 @@ export function DaftarRiwayat({
       */}
       <div className="mb-2 flex flex-wrap items-end gap-2">
         <label className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-none">
-          <span className="text-[0.625rem] font-bold uppercase tracking-wider text-tinta-500">
+          <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
             Dari tanggal
           </span>
           <input
@@ -251,11 +251,11 @@ export function DaftarRiwayat({
               setDari(e.target.value);
               setHalaman(1);
             }}
-            className="h-10 w-full min-w-0 rounded-[0.625rem] border border-bersih-200 bg-bersih-0 px-2 text-[0.8125rem] tabular-nums text-tinta-900 outline-none focus:border-sela-500 sm:w-[9.5rem]"
+            className="h-11 w-full min-w-0 rounded-[0.625rem] border border-bersih-200 bg-bersih-0 px-2.5 text-[0.8125rem] tabular-nums text-tinta-900 outline-none focus:border-sela-500 sm:w-[9.5rem]"
           />
         </label>
         <label className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-none">
-          <span className="text-[0.625rem] font-bold uppercase tracking-wider text-tinta-500">
+          <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
             Sampai
           </span>
           <input
@@ -266,7 +266,7 @@ export function DaftarRiwayat({
               setSampai(e.target.value);
               setHalaman(1);
             }}
-            className="h-10 w-full min-w-0 rounded-[0.625rem] border border-bersih-200 bg-bersih-0 px-2 text-[0.8125rem] tabular-nums text-tinta-900 outline-none focus:border-sela-500 sm:w-[9.5rem]"
+            className="h-11 w-full min-w-0 rounded-[0.625rem] border border-bersih-200 bg-bersih-0 px-2.5 text-[0.8125rem] tabular-nums text-tinta-900 outline-none focus:border-sela-500 sm:w-[9.5rem]"
           />
         </label>
 
@@ -279,7 +279,7 @@ export function DaftarRiwayat({
             setSampai(hariIni);
             setHalaman(1);
           }}
-          className="h-10 rounded-[0.625rem] border border-bersih-200 bg-bersih-0 px-3 text-[0.75rem] font-bold text-tinta-700 transition hover:border-sela-500 hover:text-sela-800"
+          className="h-11 rounded-[0.625rem] border border-bersih-200 bg-bersih-0 px-3.5 text-[0.75rem] font-bold text-tinta-700 transition hover:border-sela-500 hover:text-sela-800"
         >
           Hari ini
         </button>
@@ -292,7 +292,7 @@ export function DaftarRiwayat({
               setSampai("");
               setHalaman(1);
             }}
-            className="h-10 px-1 text-[0.75rem] font-bold text-sela-800 underline underline-offset-2"
+            className="h-11 px-2 text-[0.75rem] font-bold text-sela-800 underline underline-offset-2"
           >
             Semua tanggal
           </button>
@@ -341,7 +341,7 @@ export function DaftarRiwayat({
                     <span className="text-[0.6875rem] text-tinta-500">{r.total_item} item</span>
                     <span
                       className={[
-                        "rounded-[0.25rem] px-1 py-px text-[0.5625rem] font-extrabold uppercase tracking-wider",
+                        "rounded-[0.25rem] px-1.5 py-0.5 text-[0.6875rem] font-extrabold uppercase tracking-wider",
                         WARNA_BAYAR[r.status_bayar] ?? "bg-bersih-100 text-tinta-700",
                       ].join(" ")}
                     >
@@ -356,7 +356,7 @@ export function DaftarRiwayat({
                 <button
                   type="button"
                   onClick={() => setInvoiceId(r.id)}
-                  className="tombol-tenang h-9 shrink-0 px-2.5 text-[0.75rem]"
+                  className="tombol-tenang h-11 shrink-0 px-3 text-[0.75rem]"
                 >
                   Invoice
                 </button>
@@ -386,7 +386,7 @@ export function DaftarRiwayat({
                   onClick={() => setHalaman(halamanAman - 1)}
                   disabled={halamanAman === 1}
                   aria-label="Halaman sebelumnya"
-                  className="tombol-tenang size-9 p-0 text-[0.8125rem] disabled:opacity-35"
+                  className="tombol-tenang size-11 p-0 text-[0.875rem] disabled:opacity-35"
                 >
                   ‹
                 </button>
@@ -404,7 +404,7 @@ export function DaftarRiwayat({
                         onClick={() => setHalaman(n)}
                         aria-current={n === halamanAman ? "page" : undefined}
                         className={[
-                          "size-9 rounded-[0.5rem] text-[0.8125rem] font-bold tabular-nums transition",
+                          "size-11 rounded-[0.5rem] text-[0.8125rem] font-bold tabular-nums transition",
                           n === halamanAman
                             ? "bg-forest-900 text-cream-50"
                             : "bg-cream-100 text-tinta-700 hover:bg-cream-200",
@@ -420,7 +420,7 @@ export function DaftarRiwayat({
                         onClick={() => setHalaman(n)}
                         aria-current={n === halamanAman ? "page" : undefined}
                         className={[
-                          "size-9 rounded-[0.5rem] text-[0.8125rem] font-bold tabular-nums transition",
+                          "size-11 rounded-[0.5rem] text-[0.8125rem] font-bold tabular-nums transition",
                           n === halamanAman
                             ? "bg-forest-900 text-cream-50"
                             : "bg-cream-100 text-tinta-700 hover:bg-cream-200",
@@ -435,7 +435,7 @@ export function DaftarRiwayat({
                   onClick={() => setHalaman(halamanAman + 1)}
                   disabled={halamanAman === jumlahHalaman}
                   aria-label="Halaman berikutnya"
-                  className="tombol-tenang size-9 p-0 text-[0.8125rem] disabled:opacity-35"
+                  className="tombol-tenang size-11 p-0 text-[0.875rem] disabled:opacity-35"
                 >
                   ›
                 </button>

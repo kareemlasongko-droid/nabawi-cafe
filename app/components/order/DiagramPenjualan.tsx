@@ -130,7 +130,7 @@ export function DiagramPenjualan({
             </div>
 
             {/* Sumbu X: hanya jam genap. 16 label di 300px akan bertumpuk. */}
-            <div className="mt-1 flex justify-between text-[0.625rem] tabular-nums text-tinta-500">
+            <div className="mt-1 flex justify-between text-[0.6875rem] tabular-nums text-tinta-500">
               <span>{JAM_AWAL}.00</span>
               <span>12.00</span>
               <span>16.00</span>

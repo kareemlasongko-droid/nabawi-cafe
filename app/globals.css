@@ -204,12 +204,15 @@
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
+    scrollbar-color: var(--color-bersih-300) transparent;
   }
 
   body {
     background-color: var(--color-forest-950);
     color: var(--color-ink-900);
     font-family: var(--font-display);
+    caret-color: var(--color-forest-900);
+    accent-color: var(--color-forest-900);
   }
 
   ::selection {
@@ -218,8 +221,14 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-cream-100);
-    outline-offset: 3px;
+    outline: 2px solid var(--color-sela-700);
+    outline-offset: 2px;
+  }
+
+  /* Di permukaan gelap (sidebar, kepala staf, papan dapur), cincin fokus memakai warna krem agar kontrasnya tetap jelas. */
+  #navigasi-portal-staf :focus-visible,
+  [data-tema="gelap"] :focus-visible {
+    outline-color: var(--color-cream-100);
   }
 }
 
@@ -334,10 +343,10 @@
   color: var(--color-cream-50);
   font-weight: 800;
   border-radius: 0.625rem;
-  transition: background-color 140ms ease, transform 140ms ease;
-  &:hover { background-color: var(--color-forest-800); }
-  &:active { transform: scale(0.99); }
-  &:disabled { opacity: 0.45; transform: none; }
+  transition: background-color 150ms ease, transform 150ms ease;
+  &:hover:not(:disabled) { background-color: var(--color-forest-800); }
+  &:active:not(:disabled) { transform: scale(0.99); }
+  &:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 }
 
 @utility tombol-aksen {
@@ -349,10 +358,10 @@
   color: #ffffff;
   font-weight: 800;
   border-radius: 0.625rem;
-  transition: background-color 140ms ease, transform 140ms ease;
-  &:hover { background-color: var(--color-sela-800); }
-  &:active { transform: scale(0.99); }
-  &:disabled { opacity: 0.45; transform: none; }
+  transition: background-color 150ms ease, transform 150ms ease;
+  &:hover:not(:disabled) { background-color: var(--color-sela-800); }
+  &:active:not(:disabled) { transform: scale(0.99); }
+  &:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 }
 
 @utility tombol-tenang {
@@ -365,9 +374,9 @@
   font-weight: 700;
   border-radius: 0.625rem;
   box-shadow: inset 0 0 0 1px var(--color-bersih-300);
-  transition: background-color 140ms ease;
-  &:hover { background-color: var(--color-bersih-100); }
-  &:disabled { opacity: 0.45; }
+  transition: background-color 150ms ease;
+  &:hover:not(:disabled) { background-color: var(--color-bersih-100); }
+  &:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 
 /* Kartu permukaan: satu bayangan untuk seluruh portal order.

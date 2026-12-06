@@ -247,7 +247,7 @@ export function Sidebar({
                     {lencana > 0 && (
                       <span
                         className={[
-                          "shrink-0 rounded-full px-1.5 py-0.5 text-[0.625rem] font-extrabold tabular-nums leading-none",
+                          "shrink-0 rounded-full px-1.5 py-0.5 text-[0.6875rem] font-extrabold tabular-nums leading-none",
                           "md:static md:ml-auto",
                           ini
                             ? "bg-forest-900 text-cream-50"
@@ -284,7 +284,7 @@ export function Sidebar({
       </ul>
 
       <div className="shrink-0 border-t border-cream-50/10 p-2 md:p-3">
-        {galatKeluar && <p role="alert" className="mb-2 text-center text-[0.625rem] leading-snug text-red-200 md:text-left">{galatKeluar}</p>}
+        {galatKeluar && <p role="alert" className="mb-2 text-center text-[0.6875rem] leading-snug text-sela-200 md:text-left">{galatKeluar}</p>}
         <button
           type="button"
           onClick={keluar}

@@ -16,6 +16,7 @@ export function LoginStaf({ tujuan }: { tujuan: string }) {
   const router = useRouter();
   const [whatsapp, setWhatsapp] = useState("");
   const [password, setPassword] = useState("");
+  const [tampilSandi, setTampilSandi] = useState(false);
   const [pesan, setPesan] = useState("");
   const [sibuk, setSibuk] = useState(false);
 
@@ -57,11 +58,38 @@ export function LoginStaf({ tujuan }: { tujuan: string }) {
           <label className="mt-5 block text-sm font-bold text-tinta-800">Nomor WhatsApp
             <input autoComplete="username" inputMode="tel" required value={whatsapp} onChange={e=>setWhatsapp(e.target.value)} placeholder="08xx atau +62..." className="mt-1 h-12 w-full rounded-xl border border-bersih-300 bg-cream-50 px-3 text-base outline-none focus:border-forest-700" />
           </label>
-          <label className="mt-4 block text-sm font-bold text-tinta-800">Kata sandi
-            <input autoComplete="current-password" type="password" required value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 h-12 w-full rounded-xl border border-bersih-300 bg-cream-50 px-3 text-base outline-none focus:border-forest-700" />
+          <label className="mt-4 block text-sm font-bold text-tinta-800">
+            Kata sandi
+            <div className="relative mt-1 flex items-center">
+              <input
+                autoComplete="current-password"
+                type={tampilSandi ? "text" : "password"}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="h-12 w-full rounded-xl border border-bersih-300 bg-cream-50 pl-3 pr-24 text-base outline-none focus:border-forest-700"
+              />
+              <button
+                type="button"
+                onClick={() => setTampilSandi((v) => !v)}
+                aria-pressed={tampilSandi}
+                className="absolute right-1 inline-flex h-10 items-center rounded-lg px-2.5 text-xs font-bold text-tinta-700 transition hover:bg-bersih-200/70"
+              >
+                {tampilSandi ? "Sembunyikan" : "Tampilkan"}
+              </button>
+            </div>
           </label>
-          {pesan && <p role="alert" className="mt-3 rounded-lg bg-clay-100 px-3 py-2 text-sm font-semibold text-clay-800">{pesan}</p>}
-          <button disabled={sibuk} className="mt-5 h-12 w-full rounded-xl bg-forest-800 px-4 font-extrabold text-white disabled:opacity-60">{sibuk ? "Memeriksa…" : "Masuk"}</button>
+          {pesan && (
+            <p
+              role="alert"
+              className="mt-3 rounded-lg border border-sela-200 bg-sela-50 px-3 py-2 text-sm font-semibold text-sela-800"
+            >
+              {pesan}
+            </p>
+          )}
+          <button disabled={sibuk} className="tombol-utama mt-5 h-12 w-full rounded-xl px-4">
+            {sibuk ? "Memeriksa…" : "Masuk"}
+          </button>
           <p className="mt-4 text-xs leading-relaxed text-tinta-500">Akses dibatasi sesuai role akun staf. Jika lupa sandi, hubungi superadmin.</p>
         </form>
       </main>

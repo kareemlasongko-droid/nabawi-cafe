@@ -263,7 +263,7 @@ export function PortalDapur({ layarAwal = "antrean" }: { layarAwal?: LayarDapur 
   }
 
   return (
-    <div className="flex min-h-dvh bg-forest-950 text-gelap-isi">
+    <div data-tema="gelap" className="flex min-h-dvh bg-forest-950 text-gelap-isi">
       <Sidebar
         judul="Dapur & Bar"
         aktif={layar}
@@ -359,7 +359,7 @@ export function PortalDapur({ layarAwal = "antrean" }: { layarAwal?: LayarDapur 
                 type="button"
                 onClick={() => setCariMenu("")}
                 aria-label="Hapus pencarian"
-                className="grid size-8 shrink-0 place-items-center rounded text-gelap-samar hover:bg-cream-50/10 hover:text-cream-50"
+                className="-mr-1.5 grid size-11 shrink-0 place-items-center rounded text-gelap-samar hover:bg-cream-50/10 hover:text-cream-50"
               >
                 <IkonSilang className="size-4" />
               </button>
@@ -376,7 +376,7 @@ export function PortalDapur({ layarAwal = "antrean" }: { layarAwal?: LayarDapur 
               onClick={() => setKategoriMenuAktif("semua")}
               aria-pressed={kategoriMenuAktif === "semua"}
               className={[
-                "h-9 shrink-0 rounded px-3 text-xs font-extrabold transition",
+                "h-11 shrink-0 rounded px-3.5 text-xs font-extrabold transition",
                 kategoriMenuAktif === "semua"
                   ? "bg-cream-50 text-forest-900"
                   : "border border-cream-50/15 text-gelap-redup hover:bg-cream-50/10",
@@ -394,7 +394,7 @@ export function PortalDapur({ layarAwal = "antrean" }: { layarAwal?: LayarDapur 
                   onClick={() => setKategoriMenuAktif(aktif ? "semua" : kategori.id)}
                   aria-pressed={aktif}
                   className={[
-                    "h-9 shrink-0 rounded px-3 text-xs font-extrabold transition",
+                    "h-11 shrink-0 rounded px-3.5 text-xs font-extrabold transition",
                     aktif
                       ? "bg-cream-50 text-forest-900"
                       : "border border-cream-50/15 text-gelap-redup hover:bg-cream-50/10",
@@ -410,7 +410,7 @@ export function PortalDapur({ layarAwal = "antrean" }: { layarAwal?: LayarDapur 
                 onClick={() => setKategoriMenuAktif(kategoriMenuAktif === "lainnya" ? "semua" : "lainnya")}
                 aria-pressed={kategoriMenuAktif === "lainnya"}
                 className={[
-                  "h-9 shrink-0 rounded px-3 text-xs font-extrabold transition",
+                  "h-11 shrink-0 rounded px-3.5 text-xs font-extrabold transition",
                   kategoriMenuAktif === "lainnya"
                     ? "bg-cream-50 text-forest-900"
                     : "border border-cream-50/15 text-gelap-redup hover:bg-cream-50/10",
@@ -467,7 +467,7 @@ export function PortalDapur({ layarAwal = "antrean" }: { layarAwal?: LayarDapur 
                     onClick={() => setTersedia(m.id, !m.tersedia)}
                     disabled={menuSibuk === m.id}
                     className={[
-                      "h-10 shrink-0 rounded px-2.5 text-xs font-extrabold transition disabled:cursor-wait disabled:opacity-50",
+                      "h-11 shrink-0 rounded px-3 text-xs font-extrabold transition disabled:cursor-wait disabled:opacity-50",
                       m.tersedia
                         ? "border border-cream-50/20 text-cream-50 hover:bg-cream-50/10"
                         : "bg-forest-600 text-white hover:bg-forest-500",
@@ -543,7 +543,7 @@ export function PortalDapur({ layarAwal = "antrean" }: { layarAwal?: LayarDapur 
                                     >
                                       {menit} mnt
                                     </span>
-                                    <span className="rounded bg-daun-100 px-1.5 py-0.5 text-[0.5625rem] font-extrabold uppercase tracking-wide text-forest-700">
+                                    <span className="rounded bg-daun-100 px-1.5 py-0.5 text-[0.6875rem] font-extrabold uppercase tracking-wide text-forest-700">
                                       Lunas
                                     </span>
                                   </div>

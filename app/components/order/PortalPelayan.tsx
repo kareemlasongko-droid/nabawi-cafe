@@ -184,7 +184,7 @@ export function PortalPelayan() {
               label="Bunyi"
               judul={suara ? "Matikan bunyi" : "Nyalakan bunyi"}
               hanyaIkon
-              className="size-10 justify-center px-0"
+              className="size-11 justify-center px-0"
             />
             <button
               type="button"
@@ -192,7 +192,7 @@ export function PortalPelayan() {
               disabled={keluarSibuk}
               title="Keluar dari akun"
               aria-label="Keluar dari akun pelayan"
-              className="ml-1 flex h-10 items-center gap-1.5 rounded-lg border border-bersih-200 px-2.5 text-xs font-bold text-tinta-700 hover:bg-bersih-100 disabled:opacity-50"
+              className="ml-1 flex h-11 items-center gap-1.5 rounded-lg border border-bersih-200 px-3 text-xs font-bold text-tinta-700 hover:bg-bersih-100 disabled:opacity-50"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
                 <path d="M10 17l5-5-5-5M15 12H3" />

@@ -101,15 +101,30 @@ function ModalTunggu() {
 }
 
 function ModalGalat({ pesan, onTutup }: { pesan: string; onTutup: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onTutup();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onTutup]);
+
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-tinta-900/50 p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="judul-invoice-galat"
+      className="fixed inset-0 z-50 grid place-items-center bg-tinta-900/50 p-4"
+    >
       <div className="w-full max-w-xs rounded-[0.875rem] bg-bersih-0 p-4 text-center">
-        <p className="text-[0.9375rem] font-extrabold text-tinta-900">Invoice gagal dibuka</p>
+        <p id="judul-invoice-galat" className="text-[0.9375rem] font-extrabold text-tinta-900">
+          Invoice gagal dibuka
+        </p>
         <p className="mt-1 text-[0.8125rem] leading-snug text-tinta-500">{pesan}</p>
         <button
           type="button"
           onClick={onTutup}
-          className="tombol-utama mt-3 h-10 w-full text-[0.8125rem]"
+          className="tombol-utama mt-3 h-11 w-full text-[0.8125rem]"
         >
           Tutup
         </button>
@@ -150,6 +165,15 @@ export function LembarInvoice({
     return () => document.body.classList.remove("mencetak-invoice");
   }, []);
 
+  useEffect(() => {
+    if (!dalamModal || !onTutup) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onTutup();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [dalamModal, onTutup]);
+
   const lunas = invoice.status_bayar === "lunas";
 
   const isi = (
@@ -169,7 +193,7 @@ export function LembarInvoice({
       {/* ── Identitas invoice ── */}
       <div className="mt-2 flex items-start justify-between gap-2">
         <div>
-          <p className="text-[0.625rem] font-bold uppercase tracking-[0.12em] text-tinta-500">
+          <p className="text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-tinta-500">
             Invoice
           </p>
           <p className="font-mono text-[0.875rem] font-extrabold">{invoice.nomor}</p>
@@ -182,7 +206,7 @@ export function LembarInvoice({
         */}
         <span
           className={[
-            "rounded-[0.25rem] border px-2 py-1 text-[0.625rem] font-extrabold uppercase tracking-wider",
+            "rounded-[0.25rem] border px-2 py-1 text-[0.6875rem] font-extrabold uppercase tracking-wider",
             lunas
               ? "border-forest-700/40 bg-daun-100 text-forest-700"
               : "border-sela-200 bg-sela-50 text-sela-800",
@@ -235,7 +259,7 @@ export function LembarInvoice({
                 <span className="shrink-0 tabular-nums">{rupiah(i.harga_baris)}</span>
               </div>
               {i.pilihan.length > 0 && (
-                <div className="pl-3 text-[0.625rem] font-bold uppercase tracking-wide text-tinta-700">
+                <div className="pl-3 text-[0.6875rem] font-bold uppercase tracking-wide text-tinta-700">
                   {i.pilihan.map((p) => p.nama).join(" · ")}
                 </div>
               )}
@@ -245,7 +269,7 @@ export function LembarInvoice({
                 menambah baris yang harus dibaca.
               */}
               {i.jumlah > 1 && (
-                <div className="pl-3 text-[0.625rem] text-tinta-500">@ {rupiah(i.harga_satuan)}</div>
+                <div className="pl-3 text-[0.6875rem] text-tinta-500">@ {rupiah(i.harga_satuan)}</div>
               )}
             </li>
           ))
@@ -317,7 +341,7 @@ export function LembarInvoice({
         )}
       </dl>
 
-      <p className="mt-3 border-t border-dashed border-bersih-200 pt-2 text-center text-[0.625rem] leading-snug text-tinta-500">
+      <p className="mt-3 border-t border-dashed border-bersih-200 pt-2 text-center text-[0.6875rem] leading-snug text-tinta-500">
         {lunas
           ? "Terima kasih. Invoice ini bukti pembayaran yang sah."
           : "Invoice ini belum lunas. Pesanan diproses setelah pembayaran diterima."}
@@ -328,7 +352,7 @@ export function LembarInvoice({
         <button
           type="button"
           onClick={cetak}
-          className="tombol-tenang h-10 flex-1 text-[0.8125rem]"
+          className="tombol-tenang h-11 flex-1 text-[0.8125rem]"
         >
           Cetak / PDF
         </button>
@@ -336,7 +360,7 @@ export function LembarInvoice({
           <button
             type="button"
             onClick={onTutup}
-            className="tombol-utama h-10 flex-1 text-[0.8125rem]"
+            className="tombol-utama h-11 flex-1 text-[0.8125rem]"
           >
             Tutup
           </button>
@@ -348,7 +372,12 @@ export function LembarInvoice({
   if (!dalamModal) return isi;
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-tinta-900/50 p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Invoice ${invoice.nomor}`}
+      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-tinta-900/50 p-4"
+    >
       <div className="my-auto w-full max-w-sm">{isi}</div>
     </div>
   );
