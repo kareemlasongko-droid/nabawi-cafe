@@ -29,15 +29,16 @@ mencatat `status_bayar = 'dikembalikan'` bila kasir mengubahnya.
 
 | Halaman           | Untuk siapa | Login |
 | ----------------- | ----------- | ----- |
-| `/order?meja=12`  | Tamu (scan QR di meja) | tidak perlu |
-| `/order/kasir`    | Kasir       | belum ada |
-| `/order/dapur`    | Dapur & bar | belum ada |
-| `/order/pelayan`  | Pelayan     | belum ada |
-| `/order/admin`    | Pemilik / admin menu | belum ada |
-| `/order/masuk`    | Daftar portal internal + keadaan keamanan | — |
+| `/order?meja=12`  | Tamu (scan QR di meja) | tidak perlu (sesi perangkat `nabawi-sesi-order`, tanpa OTP) |
+| `/order/profil`   | Riwayat pesanan perangkat tamu | tidak perlu (sesi perangkat) |
+| `/order/kasir`    | Kasir       | wajib login staf (`/order/masuk`) |
+| `/order/dapur`    | Dapur & bar | wajib login staf (`/order/masuk`) |
+| `/order/pelayan`  | Pelayan     | wajib login staf (`/order/masuk`) |
+| `/order/admin`    | Pemilik / admin menu & stok | wajib login staf (`/order/masuk`) |
+| `/superadmin`     | Pengelolaan akun staf & superadmin | wajib login superadmin |
+| `/order/masuk`    | Halaman login staf & pengarah portal | — |
 
-Portal internal **tidak ditautkan** dari website publik dan diberi
-`robots: noindex`.
+Detail autentikasi staf & superadmin ada di [portal-login.md](portal-login.md). Portal internal **tidak ditautkan** dari website publik dan diberi `robots: noindex`.
 
 ## Mengaktifkan mode sungguhan
 

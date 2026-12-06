@@ -56,6 +56,13 @@
   */
   "images": {
     "binding": "IMAGES"
+  },
+
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
   }
 
   /*

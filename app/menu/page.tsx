@@ -134,7 +134,9 @@ function ikonKategori(id: number | null | undefined) {
 type Ringkas = { id: number };
 
 export default async function HalamanMenu() {
-  const res = await ambilMenuDijual();
+  // Katalog menu + daftar meja dijalankan paralel (1 round-trip ke Supabase).
+  // Kegagalan daftar meja tetap tidak menggagalkan halaman katalog.
+  const [res, hasilMeja] = await Promise.all([ambilMenuDijual(), ambilMeja()]);
   if (!res.ok) {
     return (
       <LayarMasalah
@@ -148,16 +150,6 @@ export default async function HalamanMenu() {
 
   const data = res.data;
   const kelompok = kelompokkanMenu(data.kategori, data.menu);
-
-  /*
-    Daftar meja diambil untuk pemilih meja di bilah bawah.
-
-    Kegagalannya SENGAJA tidak menggagalkan halaman: katalog menu harus
-    tetap terbuka walau database meja bermasalah, dan tamu masih punya
-    petunjuk scan QR. Ini kebalikan dari /order, yang memang tidak bisa
-    berjalan tanpa nomor meja.
-  */
-  const hasilMeja = await ambilMeja();
   const daftarMeja = hasilMeja.ok
     ? (hasilMeja.data as { nomor: string; area: string }[]).map((m) => ({
         nomor: m.nomor,

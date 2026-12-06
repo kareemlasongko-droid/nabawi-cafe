@@ -15,7 +15,7 @@
  * lewat `buatInvoice()`.
  */
 import { NextResponse } from "next/server";
-import { cookieAman, normalisasiWhatsapp, pelangganDariRequest } from "@/app/lib/order/portal-auth";
+import { cookieAman } from "@/app/lib/order/portal-auth";
 import { db, punyaEnvBaca, punyaKunciServer } from "@/app/lib/order/db";
 import { buatInvoice, dokuSiap } from "@/app/lib/order/doku";
 import type { Pesanan, Tagihan } from "@/app/lib/order/tipe";
@@ -43,8 +43,6 @@ export async function POST(req: Request) {
   if (!Number.isSafeInteger(id) || id <= 0 || !sesi) {
     return NextResponse.json({ pesan: "Pesanan tidak sah." }, { status: 400 });
   }
-  const pelanggan = await pelangganDariRequest(req);
-  if (!pelanggan) return NextResponse.json({ pesan: "Verifikasi WhatsApp diperlukan." }, { status: 401 });
 
   const res = await db<Pesanan[]>("pesanan", {
     q: `select=*&id=eq.${id}&limit=1`,
@@ -64,8 +62,8 @@ export async function POST(req: Request) {
     Tanpa ini, siapa pun yang menebak id pesanan bisa membuat tautan bayar
     untuk pesanan orang lain — dan melihat nominalnya.
   */
-  if (pesanan.sesi_id !== sesi || normalisasiWhatsapp(pesanan.no_wa) !== pelanggan.whatsapp) {
-    return NextResponse.json({ pesan: "Pesanan ini bukan milik sesi WhatsApp Anda." }, { status: 403 });
+  if (pesanan.sesi_id !== sesi) {
+    return NextResponse.json({ pesan: "Pesanan ini bukan milik sesi perangkat Anda." }, { status: 403 });
   }
 
   if (pesanan.status_bayar === "lunas") {

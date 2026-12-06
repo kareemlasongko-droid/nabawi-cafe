@@ -5,8 +5,12 @@
  * exception), sesuai PRD bagian 4: sinyal di area terbuka tidak selalu
  * kuat, jadi kegagalan harus ditangani sebagai keadaan biasa.
  */
-import { db, punyaKunciServer } from "./db";
-import { potongStokPesanan } from "./stok";
+import { db, PESAN_ENV_KOSONG, punyaEnvBaca, punyaKunciServer } from "./db";
+import {
+  hitungTagihanPesanan,
+  bayarTunaiKasir,
+  sapuKedaluwarsa,
+} from "./kasir-prabayar";
 import {
   ATURAN_BAWAAN,
   bacaPilihan,
@@ -51,15 +55,23 @@ export {
   bacaAturan,
 } from "./katalog";
 export type { MenuLengkap } from "./katalog";
+export {
+  hitungTagihanPesanan,
+  bayarTunaiKasir,
+  sapuKedaluwarsa,
+};
 
 /** Katalog publik: menu tanpa resep tidak bisa dijual dan tidak ikut dikirim. */
 export async function ambilMenuDijual() {
-  const katalog = await ambilMenu();
-  if (!katalog.ok) return katalog;
+  if (!punyaEnvBaca()) return { ok: false as const, pesan: PESAN_ENV_KOSONG };
 
   // `resep_menu` tertutup untuk anon karena berisi takaran dan HPP.
-  // Kueri ini hanya di server; yang diteruskan ke klien tetap data menu publik.
-  const resep = await db<{ menu_id: number }[]>("resep_menu", { q: "select=menu_id" });
+  // Dijalankan paralel dengan `ambilMenu()` agar hanya 1 round-trip ke Supabase.
+  const [katalog, resep] = await Promise.all([
+    ambilMenu(),
+    db<{ menu_id: number }[]>("resep_menu", { q: "select=menu_id" }),
+  ]);
+  if (!katalog.ok) return katalog;
   if (!resep.ok) return { ok: false as const, pesan: resep.pesan };
 
   const menu = hanyaMenuDenganResep(katalog.data.menu, resep.data);
@@ -374,86 +386,7 @@ export async function buatPesanan(masuk: {
   };
 }
 
-// ─────────────────────────────────────────────────────────────
-// Hitung ulang tagihan
-// ─────────────────────────────────────────────────────────────
-
-/**
- * Hitung tagihan DARI SATU PESANAN.
- *
- * Sebelumnya fungsi ini menjumlahkan semua pesanan aktif di satu MEJA.
- * Dengan tagihan per-pesanan, itu akan menagihkan pesanan lain ke tagihan
- * yang salah — tamu A membayar makanan tamu B.
- *
- * Biaya layanan dikenakan sekali per tagihan, dan karena sekarang satu
- * tagihan melayani satu pesanan, itu berarti sekali per pesanan. Itu
- * memang yang diinginkan: dua kali checkout adalah dua kali transaksi.
- */
-export async function hitungTagihanPesanan(
-  pesananId: number,
-  tagihanId: number
-): Promise<Hasil<Tagihan>> {
-  /*
-    ── PESANAN YANG DIBATALKAN/DITOLAK TIDAK MENAGIH APA PUN ──────────
-
-    Ini bug yang tertangkap uji `bug-audit`, bukan sekadar kerapian.
-
-    `statusPesanan()` MEMANG memanggil fungsi ini setelah menolak atau
-    membatalkan pesanan — tujuannya supaya total di meja kasir ikut turun.
-    Tetapi fungsi ini menjumlahkan SEMUA baris `item_pesanan` milik pesanan
-    itu, tanpa melihat statusnya. Baris item tidak dihapus saat pesanan
-    batal, jadi hasilnya: tagihan tetap Rp91.000 lengkap dengan biaya
-    layanan dan pajak, padahal pesanannya sudah batal dan struknya kosong.
-
-    Yang membuatnya berbahaya: kasir melihat angka, bukan riwayat. Tamu
-    yang pesanannya dibatalkan bisa ditagih makanan yang tidak pernah
-    dibuat.
-
-    Jadi statusnya dibaca lebih dulu. Batal/tolak = tagihan nol, tanpa
-    biaya layanan dan pajak (lihat `kosong` di bawah).
-  */
-  const pesananRes = await db<{ status: string }[]>("pesanan", {
-    q: `select=status&id=eq.${pesananId}&limit=1`,
-  });
-  if (!pesananRes.ok) return { ok: false, pesan: pesananRes.pesan };
-
-  const statusPesananIni = pesananRes.data[0]?.status ?? "";
-  const batal = statusPesananIni === "dibatalkan" || statusPesananIni === "ditolak";
-
-  const itemRes = await db<{ jumlah: number; harga_satuan: number }[]>("item_pesanan", {
-    q: `select=jumlah,harga_satuan&pesanan_id=eq.${pesananId}`,
-  });
-  if (!itemRes.ok) return { ok: false, pesan: itemRes.pesan };
-
-  const subtotal = batal
-    ? 0
-    : itemRes.data.reduce((n, i) => n + i.jumlah * i.harga_satuan, 0);
-
-  /*
-    PESANAN TANPA ITEM TIDAK BOLEH MENGHASILKAN TAGIHAN BERISI BIAYA.
-
-    Kalau semua item gagal tersimpan, subtotal = 0 tetapi layanan tetap
-    Rp2.000. Tamu lalu diminta membayar biaya layanan untuk pesanan kosong.
-  */
-  const aturan = await ambilAturan();
-  const r = hitungTagihan(subtotal, aturan);
-  const kosong = subtotal === 0;
-
-  const upd = await db<Tagihan[]>("tagihan", {
-    method: "PATCH",
-    prefer: "return=representation",
-    q: `id=eq.${tagihanId}&select=*`,
-    body: {
-      subtotal: r.subtotal,
-      layanan: kosong ? 0 : r.layanan,
-      pajak: kosong ? 0 : r.pajak,
-      pembulatan: kosong ? 0 : r.pembulatan,
-      total: kosong ? 0 : r.total,
-    },
-  });
-  if (!upd.ok) return { ok: false, pesan: upd.pesan };
-  return { ok: true, data: upd.data[0] };
-}
+// Hitung ulang tagihan dipindahkan ke `./kasir-prabayar.ts` dan diekspor ulang di atas.
 
 // ─────────────────────────────────────────────────────────────
 // Status pesanan
@@ -841,317 +774,5 @@ export async function ambilPesananAktif(): Promise<Hasil<PesananDenganItem[]>> {
   };
 }
 
-// ─────────────────────────────────────────────────────────────
-// Bayar tunai di kasir (keputusan pemilik: tetap diizinkan)
-// ─────────────────────────────────────────────────────────────
-
-/**
- * Kasir mencatat pembayaran tunai untuk SATU pesanan.
- *
- * Alurnya tetap sama dengan prabayar: pesanan tidak masuk dapur sebelum
- * `status_bayar` menjadi 'lunas'. Bedanya hanya siapa yang menandai.
- *
- * Kenapa menerima `pesanan_id`, bukan `tagihan_id`: kasir bekerja dari
- * daftar pesanan yang belum dibayar, dan yang ia lihat adalah nomor
- * pesanan. Meminta id tagihan membuat staf harus menebak angka internal.
- */
-/**
- * Buat tagihan baru untuk pesanan yang kehilangan tagihannya, lalu hitung
- * dari item yang tersimpan.
- *
- * Dipakai HANYA saat tagihan tidak ada. Kalau tagihannya ada tetapi totalnya
- * 0 (mis. item belum dihitung), itu bukan kasus fungsi ini — jalur normal
- * yang memperbaikinya.
- */
-async function pulihkanTagihan(p: Pesanan): Promise<Hasil<Tagihan>> {
-  const baru = await db<Tagihan[]>("tagihan", {
-    method: "POST",
-    prefer: "return=representation",
-    q: "select=*",
-    body: { meja_id: p.meja_id, status: "terbuka" },
-  });
-  if (!baru.ok) return { ok: false, pesan: baru.pesan };
-
-  const tagihan = baru.data[0];
-
-  const taut = await db("pesanan", {
-    method: "PATCH",
-    q: `id=eq.${p.id}`,
-    body: { tagihan_id: tagihan.id },
-  });
-
-  const hitung = await hitungTagihanPesanan(p.id, tagihan.id);
-  if (!hitung.ok) return { ok: false, pesan: hitung.pesan };
-
-  /*
-    Dicatat, karena ini menandakan ada yang tidak beres di jalur pembuatan
-    pesanan. Satu baris log hari ini menghemat satu jam penyelidikan nanti.
-  */
-  await db("log_perubahan", {
-    method: "POST",
-    body: {
-      siapa: "kasir",
-      aksi: "pulihkan_tagihan",
-      entitas: "pesanan",
-      entitas_id: String(p.id),
-      sebelum: { tagihan_id: p.tagihan_id },
-      sesudah: { tagihan_id: tagihan.id, total: hitung.data.total, taut_ok: taut.ok },
-    },
-  });
-
-  return { ok: true, data: hitung.data };
-}
-
-export async function bayarTunaiKasir(masuk: {
-  pesanan_id: number;
-  /**
-   * Uang yang diserahkan tamu. Diabaikan bila `uang_pas` benar — dan itu
-   * memang yang diinginkan: nominal yang "pas" hanya bisa ditentukan
-   * dengan membaca total dari database, bukan dari angka yang dikirim
-   * browser. Angka besar dari browser akan menghasilkan kembalian palsu
-   * yang merusak laporan kas.
-   */
-  diterima: number;
-  /** True bila tamu membayar uang pas; nominal dihitung server. */
-  uang_pas?: boolean;
-  kasir: string;
-}): Promise<Hasil<{ pesanan: Pesanan; kembalian: number }>> {
-  const ada = await db<Pesanan[]>("pesanan", {
-    q: `select=*&id=eq.${masuk.pesanan_id}&limit=1`,
-  });
-  if (!ada.ok) return { ok: false, pesan: ada.pesan };
-  if (ada.data.length === 0) return { ok: false, pesan: "Pesanan tidak ditemukan." };
-
-  const p = ada.data[0];
-  if (p.status_bayar === "lunas") return { ok: false, pesan: "Pesanan ini sudah lunas." };
-  if (p.status === "dibatalkan" || p.status === "ditolak") {
-    return { ok: false, pesan: "Pesanan ini sudah dibatalkan dan tidak bisa dibayar." };
-  }
-  /*
-    ── TAGIHAN YANG HILANG DIPULIHKAN, BUKAN DITOLAK ───────────────────
-
-    Sebelumnya: "Pesanan ini tidak punya tagihan." — dan kasir tidak punya
-    jalan keluar. Pesanan tampil di layar, tamu sudah di depan kasir, uang
-    sudah disiapkan, tetapi sistem menolak. Itu jalan buntu yang kita
-    ciptakan sendiri.
-
-    Tagihan bisa hilang karena beberapa sebab yang semuanya sudah terjadi
-    atau mungkin terjadi: pesanan dibuat sebelum migrasi prabayar, tagihan
-    terhapus, atau penautan gagal karena gangguan sesaat.
-
-    Yang AMAN dilakukan: buat ulang tagihan dari item yang tersimpan, lalu
-    tautkan. Nominalnya dihitung ulang dari database — bukan dari apa pun
-    yang dikirim browser — jadi tidak ada celah harga.
-  */
-  let tagihan: Tagihan;
-
-  if (!p.tagihan_id) {
-    const pulih = await pulihkanTagihan(p);
-    if (!pulih.ok) return { ok: false, pesan: pulih.pesan };
-    tagihan = pulih.data;
-  } else {
-    const t = await db<Tagihan[]>("tagihan", {
-      q: `select=*&id=eq.${p.tagihan_id}&limit=1`,
-    });
-    if (!t.ok) return { ok: false, pesan: t.pesan };
-    if (t.data.length === 0) {
-      const pulih = await pulihkanTagihan(p);
-      if (!pulih.ok) return { ok: false, pesan: pulih.pesan };
-      tagihan = pulih.data;
-    } else {
-      tagihan = t.data[0];
-    }
-  }
-
-  // Uang pas: nominalnya TOTAL, bukan angka dari browser.
-  const diterima = masuk.uang_pas ? tagihan.total : Math.round(Number(masuk.diterima));
-
-  if (!pembayaranCukup("tunai", tagihan.total, diterima)) {
-    return {
-      ok: false,
-      pesan: `Uang diterima kurang dari total ${tagihan.total.toLocaleString("id-ID")}.`,
-    };
-  }
-
-  const kembalian = Math.max(0, diterima - tagihan.total);
-  const kini = new Date().toISOString();
-
-  const bayar = await db("pembayaran", {
-    method: "POST",
-    body: {
-      tagihan_id: tagihan.id,
-      metode: "tunai",
-      diterima,
-      kembalian,
-      gerbang: "kasir",
-      status: "settlement",
-      kasir: masuk.kasir,
-    },
-  });
-  if (!bayar.ok) return { ok: false, pesan: bayar.pesan };
-
-  const upd = await db<Pesanan[]>("pesanan", {
-    method: "PATCH",
-    prefer: "return=representation",
-    q: `id=eq.${p.id}&select=*`,
-    body: {
-      status_bayar: "lunas",
-      dibayar_at: kini,
-      /*
-        "tunai" — bukan "tunai_kasir". Nilai di kolom ini punya constraint
-        (pesanan_metode_bayar_sah) dan dipakai laporan; "tunai_kasir" akan
-        ditolak database dan membuat pembayaran gagal setelah uangnya
-        diterima.
-      */
-      metode_bayar: "tunai",
-    },
-  });
-  if (!upd.ok) return { ok: false, pesan: upd.pesan };
-
-  await db("tagihan", {
-    method: "PATCH",
-    q: `id=eq.${tagihan.id}`,
-    body: { status: "lunas", ditutup_at: kini, kasir: masuk.kasir },
-  });
-
-  /*
-    POTONG STOK — titik kedua (dan terakhir) di seluruh sistem.
-
-    Ditaruh SETELAH pesanan & tagihan ditandai lunas, sejajar dengan
-    `tandaiLunas` di doku.ts. Kedua jalur pembayaran harus berperilaku
-    identik: uang masuk → status lunas → stok keluar → HPP dikunci.
-
-    Kegagalannya TIDAK dikembalikan sebagai galat: uang sudah diterima
-    kasir dan tercatat. Menolak respons di sini akan membuat kasir
-    mengira pembayaran gagal dan menagih tamu dua kali. Yang dilakukan
-    adalah mencatatnya di log server, tempat pemilik bisa memeriksanya.
-  */
-  const potong = await potongStokPesanan(p.id, masuk.kasir);
-  if (!potong.ok) {
-    console.error("stok gagal dipotong setelah bayar tunai", p.id, potong.pesan);
-  }
-
-  await db("log_perubahan", {
-    method: "POST",
-    body: {
-      siapa: masuk.kasir,
-      aksi: "lunas_tunai",
-      entitas: "pesanan",
-      entitas_id: String(p.id),
-      sebelum: { status_bayar: p.status_bayar },
-      sesudah: { status_bayar: "lunas", total: tagihan.total, diterima, kembalian },
-    },
-  });
-
-  return { ok: true, data: { pesanan: upd.data[0], kembalian } };
-}
-
-// ─────────────────────────────────────────────────────────────
-// Penyapu kedaluwarsa
-// ─────────────────────────────────────────────────────────────
-
-/**
- * Batalkan pesanan yang lewat batas bayar.
- *
- * Dipanggil webhook cron Cloudflare (setiap menit) dan juga saat portal
- * kasir dibuka — yang kedua penting karena cron bisa gagal tanpa ada yang
- * melihat, sedangkan kasir membuka layarnya sepanjang jam buka.
- *
- * KENAPA HARUS ADA: tanpa ini, pesanan yang tak pernah dibayar menahan
- * meja berstatus `ada_pesanan` selamanya. Pelayan mendatangi meja kosong,
- * dan kasir melihat daftar yang makin panjang.
- *
- * Mengembalikan jumlah yang dibatalkan agar bisa dicatat di log cron.
- */
-export async function sapuKedaluwarsa(sekarang: Date = new Date()): Promise<number> {
-  const batas = sekarang.toISOString();
-
-  const r = await db<Pesanan[]>("pesanan", {
-    q:
-      "select=*&status_bayar=eq.menunggu" +
-      `&kedaluwarsa_at=lt.${encodeURIComponent(batas)}&limit=50`,
-  });
-  if (!r.ok) return 0;
-
-  let dibatalkan = 0;
-  for (const p of r.data) {
-    /*
-      ── DIPERIKSA ULANG DI SINI, BUKAN DIPERCAYAKAN PADA FILTER ────────
-
-      Penyapu membatalkan pesanan. Salah membatalkan berarti tamu
-      kehilangan pesanan yang sebenarnya masih dalam batas waktu — dan itu
-      tidak bisa dibatalkan. Karena itu syaratnya diperiksa ULANG di sini,
-      tidak diserahkan kepada string query.
-
-      Bahayanya nyata, bukan teoretis: kalau filter `kedaluwarsa_at=lt.…`
-      gagal diterjemahkan (timestamp salah encode, kolom null, PostgREST
-      versi lain), yang dikembalikan adalah SEMUA pesanan berstatus
-      "menunggu" — termasuk yang baru dibuat satu detik lalu. Tanpa
-      pemeriksaan ini, seluruh antrean dibatalkan sekaligus.
-    */
-    const kedaluwarsa = p.kedaluwarsa_at ? new Date(p.kedaluwarsa_at) : null;
-    if (!kedaluwarsa || Number.isNaN(kedaluwarsa.getTime())) continue;
-    if (kedaluwarsa >= sekarang) continue;
-
-    // Pesanan yang sudah dibayar di antara query dan loop ini tidak boleh
-    // disentuh. Penjagaan ganda: penyapu berjalan tiap menit, sedangkan
-    // webhook DOKU bisa masuk kapan saja.
-    const bayar = await db<Pesanan[]>("pesanan", {
-      q: `select=status_bayar&id=eq.${p.id}&limit=1`,
-    });
-    if (!bayar.ok || bayar.data[0]?.status_bayar !== "menunggu") continue;
-
-    const upd = await db("pesanan", {
-      method: "PATCH",
-      q: `id=eq.${p.id}`,
-      body: {
-        status: "dibatalkan",
-        status_bayar: "kedaluwarsa",
-        alasan_batal: "Tidak dibayar sampai batas waktu.",
-        dibatalkan_oleh: "sistem",
-      },
-    });
-    if (!upd.ok) continue;
-
-    if (p.tagihan_id) {
-      /*
-        ── DITUTUP, BUKAN "LUNAS" ──────────────────────────────────
-
-        Sebelumnya tagihan pesanan kedaluwarsa ditandai `lunas`. Itu
-        menyesatkan laporan: tagihan "lunas" yang tidak punya satu pun baris
-        pembayaran membuat pendapatan terlihat lebih besar daripada uang
-        yang benar-benar masuk — selisih yang baru ketahuan saat tutup
-        harian, dan saat itu sudah sulit dilacak asalnya.
-
-        Tabel tagihan hanya punya dua status yang dipakai (terbuka /
-        lunas), jadi tidak ada status "batal". Yang benar: kembalikan ke
-        'terbuka' lalu tutup waktunya. Kasir melihatnya sebagai tagihan
-        yang sudah ditutup tanpa pembayaran — persis keadaannya.
-      */
-      await db("tagihan", {
-        method: "PATCH",
-        q: `id=eq.${p.tagihan_id}`,
-        body: { status: "terbuka", ditutup_at: batas },
-      });
-    }
-
-    /*
-      Meja dikosongkan HANYA bila tidak ada pesanan aktif lain di meja itu.
-      Tanpa syarat ini, satu pesanan kedaluwarsa mengosongkan meja yang
-      masih dipakai tamu lain — pelayan lalu mengantar pesanan ke meja yang
-      menurut sistem kosong.
-    */
-    const lain = await db<Pesanan[]>("pesanan", {
-      q:
-        `select=id&meja_id=eq.${p.meja_id}&id=neq.${p.id}` +
-        "&status=in.(menunggu_konfirmasi,diterima,diproses,siap,diantar)&limit=1",
-    });
-    if (lain.ok && lain.data.length === 0) {
-      await db("meja", { method: "PATCH", q: `id=eq.${p.meja_id}`, body: { status: "kosong" } });
-    }
-
-    dibatalkan++;
-  }
-
-  return dibatalkan;
-}
+// Bayar tunai di kasir & penyapu kedaluwarsa dipindahkan ke `./kasir-prabayar.ts`
+// dan diekspor ulang di atas.

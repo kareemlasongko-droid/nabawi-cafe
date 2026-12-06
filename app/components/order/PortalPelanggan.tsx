@@ -205,7 +205,7 @@ export function PortalPelanggan({
   */
   const [pilihUntuk, setPilihUntuk] = useState<Menu | null>(null);
   const [nama, setNama] = useState("");
-  const [noWa] = useState(whatsapp);
+  const [noWa, setNoWa] = useState(whatsapp);
   /** Urutan checkout: 'keranjang' → 'data' → 'bayar'. */
   const [langkah, setLangkah] = useState<"keranjang" | "data">("keranjang");
   /** Pesanan yang baru dibuat dan menunggu dibayar. */
@@ -1580,15 +1580,16 @@ export function PortalPelanggan({
                     <input
                       id="no-wa"
                       value={noWa}
-                      readOnly
+                      onChange={(e) => setNoWa(e.target.value)}
                       inputMode="tel"
                       autoComplete="tel"
                       maxLength={20}
+                      placeholder="08xx atau +62..."
                       aria-describedby="no-wa-hint"
                       className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-100 px-3 text-[0.8125rem] text-tinta-900 outline-none placeholder:text-tinta-500/70 focus:border-forest-700"
                     />
                     <p id="no-wa-hint" className="mt-1 text-[0.6875rem] leading-snug text-tinta-500">
-                      Nomor ini sudah diverifikasi melalui kode WhatsApp dan dipakai kasir untuk menghubungi Anda bila perlu. Tidak untuk promosi.
+                      Dipakai kasir untuk menghubungi Anda bila ada kendala pesanan. Tidak untuk promosi.
                     </p>
                   </div>
                   </div>

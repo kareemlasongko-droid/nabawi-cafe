@@ -1,11 +1,6 @@
 # Pindah dari Vercel ke Cloudflare (database tetap Supabase)
 
-Dokumen ini ditulis untuk keadaan repo **per commit ini**: konfigurasi
-Cloudflare sudah siap dan **sudah diuji lokal di runtime Workers**, tetapi
-**belum ada yang di-deploy** dan **Vercel masih menjadi produksi**.
-
-Prinsipnya satu: **jangan cabut Vercel sebelum Cloudflare terbukti**.
-Keduanya bisa hidup bersamaan tanpa saling ganggu.
+> **Status terkini (selesai / live):** Migrasi sudah selesai. Produksi berjalan di Cloudflare Workers (**`https://nabawi-cafe.kareemlasongko.workers.dev`**), proyek Vercel telah dihapus, `observability` (logs & traces) aktif di `wrangler.jsonc`, `deploy:cf` memakai `--keep-vars`, dan autentikasi portal staf/superadmin sudah aktif (lihat [portal-login.md](portal-login.md)). Catatan di bawah dipertahankan sebagai arsip teknis & panduan konfigurasi CI/domain.
 
 ---
 

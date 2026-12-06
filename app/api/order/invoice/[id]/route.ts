@@ -16,7 +16,7 @@
  * boleh atau tidak, dan `db()` memakai kunci server di sisi Worker saja.
  */
 import { NextResponse } from "next/server";
-import { normalisasiWhatsapp, pelangganDariRequest, wajibStaf } from "@/app/lib/order/portal-auth";
+import { wajibStaf } from "@/app/lib/order/portal-auth";
 import { ambilInvoice } from "@/app/lib/order/invoice";
 import { punyaEnvBaca, punyaKunciServer } from "@/app/lib/order/db";
 
@@ -100,8 +100,6 @@ export async function GET(
       { status: 400 },
     );
   }
-  const pelanggan = await pelangganDariRequest(req);
-  if (!pelanggan) return NextResponse.json({ pesan: "Verifikasi WhatsApp diperlukan." }, { status: 401 });
 
   const hasil = await ambilInvoice(id, { sesi });
   if (!hasil.ok) {
@@ -110,9 +108,6 @@ export async function GET(
       { pesan: hasil.status >= 500 ? "Invoice sementara tidak dapat dimuat." : hasil.pesan },
       { status: hasil.status }
     );
-  }
-  if (normalisasiWhatsapp(hasil.data.no_wa) !== pelanggan.whatsapp) {
-    return NextResponse.json({ pesan: "Invoice ini bukan milik nomor WhatsApp Anda." }, { status: 403 });
   }
 
   return NextResponse.json({ invoice: hasil.data });

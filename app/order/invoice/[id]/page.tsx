@@ -18,8 +18,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ambilInvoice } from "@/app/lib/order/invoice";
 import { LembarInvoice } from "@/app/components/order/LembarInvoice";
-import { LoginPelanggan } from "@/app/components/order/LoginPelanggan";
-import { normalisasiWhatsapp, pelangganDariServer } from "@/app/lib/order/portal-auth";
 
 export const metadata: Metadata = {
   title: "Invoice — Nabawi Cafe & Resto",
@@ -56,9 +54,6 @@ export default async function HalamanInvoice({
     );
   }
 
-  const pelanggan = await pelangganDariServer();
-  if (!pelanggan) return <LoginPelanggan meja="" />;
-
   const hasil = await ambilInvoice(id, { sesi });
 
   if (!hasil.ok) {
@@ -68,10 +63,6 @@ export default async function HalamanInvoice({
         isi={hasil.pesan}
       />
     );
-  }
-
-  if (normalisasiWhatsapp(hasil.data.no_wa) !== pelanggan.whatsapp) {
-    return <LayarPesan judul="Invoice ini bukan milik Anda" isi="Nomor WhatsApp pada invoice berbeda dari akun yang sudah diverifikasi." />;
   }
 
   return (

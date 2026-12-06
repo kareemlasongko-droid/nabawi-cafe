@@ -3,7 +3,7 @@
 Landing page **mobile-only** untuk Nabawi Cafe & Resto — cafe & resto berkonsep Maroko
 dengan pemandangan sungai (*nature escape riverside view & play*).
 
-Dibangun dengan **Next.js 16 (App Router) + Tailwind CSS v4 + TypeScript**.
+Dibangun dengan **Next.js 15 (App Router) + Tailwind CSS v4 + TypeScript**, berjalan di **Cloudflare Workers (`@opennextjs/cloudflare`)** dengan database **Supabase Postgres**.
 
 > Desain mengikuti referensi di [`docs/reference-beranda.jpg`](docs/reference-beranda.jpg).
 
@@ -38,7 +38,18 @@ npm start
 | Tahap | Sumber | Hasil |
 | --- | --- | --- |
 | Development | `npm run dev` | HMR, bukan versi publik (`localhost:3000`) |
-| Produksi | `wrangler deploy` / CI Cloudflare | Worker `nabawi-cafe` |
+| Produksi | `npm run deploy:cf` / CI Cloudflare | Worker `nabawi-cafe` (`https://nabawi-cafe.kareemlasongko.workers.dev`) |
+
+### Indeks Dokumentasi & PRD (`docs/`)
+
+| Dokumen | Fokus |
+| --- | --- |
+| [`docs/menu-nabawi.md`](docs/menu-nabawi.md) | Katalog menu, kategori, pilihan rasa, dan aturan saring |
+| [`docs/order-tahap-1.md`](docs/order-tahap-1.md) | Alur order meja (QR), status pesanan, dan peran portal |
+| [`docs/prabayar-doku.md`](docs/prabayar-doku.md) | Alur prabayar (DOKU online & bayar di kasir), webhook, dan penyapu kedaluwarsa |
+| [`docs/portal-login.md`](docs/portal-login.md) | Autentikasi staf & superadmin (`/order/masuk`, `/superadmin`) + sesi perangkat pelanggan |
+| [`docs/stok-hpp.md`](docs/stok-hpp.md) | Buku besar stok bahan, resep menu, dan perhitungan HPP terkunci |
+| [`docs/PINDAH-CLOUDFLARE.md`](docs/PINDAH-CLOUDFLARE.md) | Catatan migrasi ke Cloudflare Workers (status: **selesai / live**) |
 
 ### Environment variable
 

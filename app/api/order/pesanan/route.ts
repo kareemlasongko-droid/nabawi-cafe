@@ -18,7 +18,7 @@ import { buatPesanan } from "@/app/lib/order/data";
 import { ambilBatasBayarMenit } from "@/app/lib/order/katalog";
 import { ambilJamBuka } from "@/app/lib/order/jam-buka";
 import { punyaKunciServer } from "@/app/lib/order/db";
-import { cookieAman, normalisasiWhatsapp, pelangganDariRequest } from "@/app/lib/order/portal-auth";
+import { cookieAman, normalisasiWhatsapp } from "@/app/lib/order/portal-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -87,16 +87,15 @@ export async function POST(req: Request) {
   // 2. Validasi
   const v = validasiPesananMasuk(badan);
   if (!v.ok) return NextResponse.json({ pesan: v.pesan }, { status: 400 });
-  const pelanggan = await pelangganDariRequest(req);
-  if (!pelanggan) return NextResponse.json({ pesan: "Verifikasi WhatsApp pelanggan diperlukan." }, { status: 401 });
-  if (normalisasiWhatsapp(v.bersih.no_wa) !== pelanggan.whatsapp) {
-    return NextResponse.json({ pesan: "Nomor WhatsApp pesanan harus sama dengan nomor yang diverifikasi." }, { status: 403 });
+  const noWaBersih = normalisasiWhatsapp(v.bersih.no_wa);
+  if (!noWaBersih) {
+    return NextResponse.json({ pesan: "Format nomor WhatsApp tidak valid." }, { status: 400 });
   }
 
-  // Batas laju
-  if (terlaluSering(pelanggan.whatsapp)) {
+  // Batas laju per sesi perangkat
+  if (terlaluSering(v.bersih.sesi)) {
     return NextResponse.json(
-      { pesan: "Terlalu banyak pesanan untuk nomor ini. Tunggu sebentar." },
+      { pesan: "Terlalu banyak pesanan dari perangkat ini. Tunggu sebentar." },
       { status: 429 }
     );
   }
@@ -126,7 +125,7 @@ export async function POST(req: Request) {
   }
 
   const batasBayarMenit = await ambilBatasBayarMenit();
-  const hasil = await buatPesanan({ ...v.bersih, no_wa: pelanggan.whatsapp, batasBayarMenit });
+  const hasil = await buatPesanan({ ...v.bersih, no_wa: noWaBersih, batasBayarMenit });
   if (!hasil.ok) {
     const teknis = /database|supabase|postgrest|pgrst|sql|constraint|relation|schema|foreign key|permission denied|ECONN|fetch failed|timed? ?out/i.test(hasil.pesan);
     if (teknis) console.error("customer order write failed", hasil.pesan);
@@ -144,13 +143,12 @@ export async function POST(req: Request) {
 }
 
 /**
- * GET /api/order/pesanan?sesi=... — pesanan pelanggan untuk portal.
- * Login sementara mengaitkan riwayat ke nomor WhatsApp, sehingga pesanan
- * nomor tersebut tetap muncul meski pelanggan berganti perangkat atau sesi.
+ * GET /api/order/pesanan?sesi=... — pesanan pelanggan berdasarkan sesi perangkat.
  */
 export async function GET(req: Request) {
-  const pelanggan = await pelangganDariRequest(req);
-  if (!pelanggan) return NextResponse.json({ pesan: "Login WhatsApp diperlukan.", pesanan: [] }, { status: 401 });
+  const url = new URL(req.url);
+  const sesi = (url.searchParams.get("sesi") ?? "").trim();
+  if (!sesi) return NextResponse.json({ pesanan: [] });
 
   if (!punyaKunciServer()) {
     /*
@@ -180,7 +178,7 @@ export async function GET(req: Request) {
       sebenarnya belum dibayar — dan tamu menunggu makanan yang belum
       pernah masuk dapur.
     */
-    q: `select=id,sesi_id,nomor,status,created_at,total_item,status_bayar,kedaluwarsa_at,tagihan_id&no_wa=eq.${encodeURIComponent(pelanggan.whatsapp)}&order=created_at.desc&limit=40`,
+    q: `select=id,sesi_id,nomor,status,created_at,total_item,status_bayar,kedaluwarsa_at,tagihan_id&sesi_id=eq.${encodeURIComponent(sesi)}&order=created_at.desc&limit=40`,
   });
 
   if (!res.ok) {

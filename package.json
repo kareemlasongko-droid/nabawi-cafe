@@ -29,7 +29,7 @@
     "uji:menu": "node --experimental-strip-types --no-warnings --import ./scripts/uji/ts-hook.mjs scripts/uji/menu-halaman.ts",
     "superadmin:bootstrap": "node --env-file-if-exists=.env.local scripts/bootstrap-superadmin.mjs",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "deploy:cf": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "deploy:cf": "opennextjs-cloudflare build && opennextjs-cloudflare deploy --keep-vars",
     "upload:cf": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "verifikasi": "node scripts/uji/verifikasi-deploy.mjs",

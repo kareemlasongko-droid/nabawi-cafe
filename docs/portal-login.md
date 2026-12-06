@@ -29,17 +29,9 @@ Script menolak berjalan bila superadmin sudah ada. Password dikirim langsung ke 
 - Buka **`/superadmin`**. Jika belum login, halaman mengarahkan ke formulir staf. Masuk dengan WhatsApp dan password akun superadmin yang dibuat saat bootstrap.
 - Login untuk portal staf memakai halaman yang sama: **`/order/masuk`**. Setelah login, akun diarahkan ke portal sesuai role. Alamat langsung: `/order/admin`, `/order/kasir`, `/order/dapur`, dan `/order/pelayan`.
 - Superadmin dapat menambah staf, memilih role, mengaktifkan/menonaktifkan akun, dan mengatur ulang password. Daftar tidak pernah menampilkan password lama.
-- Portal pelanggan mengirim kode OTP melalui WhatsApp. Pelanggan baru bisa membuka menu dan riwayat setelah kode 6 digit diverifikasi; login lama yang hanya meminta nomor telepon sudah ditutup.
-- Semua portal staf memiliki tombol **Keluar** di sidebar; superadmin dan pelanggan juga memiliki tombol keluar di portalnya.
-
-## Verifikasi WhatsApp pelanggan
-
-Alur OTP menggunakan Twilio WhatsApp Content Template. Server memerlukan `WHATSAPP_OTP_SECRET`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM`, dan `TWILIO_OTP_CONTENT_SID`. Simpan semuanya sebagai secret/environment server; jangan gunakan awalan `NEXT_PUBLIC_`.
-
-OTP berlaku 5 menit dan dibatasi percobaan. Jika pengiriman OTP belum dikonfigurasi, pemesanan pelanggan akan tertahan di layar verifikasi dan aplikasi meminta pelanggan menghubungi pelayan. Jangan aktifkan kembali endpoint login berbasis nomor saja.
+- Portal pelanggan (`/order?meja=...`, `/order/profil`, `/order/invoice/[id]`) **tidak memakai OTP WhatsApp**: pelanggan langsung melihat menu dan mengisi nama + nomor WhatsApp di keranjang saat checkout. Riwayat & invoice diikat ke sesi perangkat (`nabawi-sesi-order`).
+- Semua portal staf memiliki tombol **Keluar** di sidebar; superadmin juga memiliki tombol keluar di portalnya.
 
 ## Masa sesi
 
 Sesi staf tidak lagi memiliki kedaluwarsa otomatis di server. Cookie staf adalah cookie sesi browser; tutup browser dapat mengakhiri cookie, dan tombol **Keluar** mencabut sesi di server. Pada perangkat bersama, selalu tekan Keluar. Migrasi lanjutan menghapus sesi lama yang sudah kedaluwarsa dan mengubah sesi aktif menjadi tanpa kedaluwarsa.
-
-Sesi pelanggan tetap berlaku 30 hari. Akses riwayat terikat pada sesi server dan nomor WhatsApp yang telah diverifikasi. Logout mencabut sesi di server.
