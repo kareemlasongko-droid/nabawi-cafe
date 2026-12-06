@@ -20,6 +20,18 @@ export const TAMBAHAN_HPP_PERSEN = 10;
 export const hppDenganTambahan = (hpp: number): number =>
   rp(hpp * (100 + TAMBAHAN_HPP_PERSEN) / 100);
 
+/** Pengali bawaan rekomendasi harga jual (2x HPP = target Gross Margin 50%). */
+export const MARKUP_REKOMENDASI_HARGA = 2;
+
+/**
+ * Rekomendasi harga jual dari total HPP per porsi: 2x HPP dibulatkan ke Rp1.000
+ * terdekat (minimal Rp1.000 bila HPP > 0). Admin tetap dapat menyunting harga akhir.
+ */
+export function rekomendasiHargaJual(hppTotal: number): number {
+  if (!Number.isFinite(hppTotal) || hppTotal <= 0) return 0;
+  return Math.max(1000, Math.round((hppTotal * MARKUP_REKOMENDASI_HARGA) / 1000) * 1000);
+}
+
 /** Biaya per satuan bahan yang dapat dipakai setelah susut/persiapan. */
 export function hargaEfektif(hargaBeli: number, yieldPersen = 100): number {
   const yieldSah = Number.isFinite(yieldPersen) && yieldPersen >= 1 && yieldPersen <= 100

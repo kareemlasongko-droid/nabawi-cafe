@@ -28,6 +28,7 @@ import {
   hargaRataRataBaru,
   hargaEfektif,
   rincianHppMenu,
+  rekomendasiHargaJual,
   kebutuhanBahan,
   marginKotor,
   nilaiOpname,
@@ -400,6 +401,193 @@ export async function hapusResepMenu(
   });
   if (!hasil.ok) return { ok: false, pesan: hasil.pesan };
   return { ok: true, data: { jumlah: 0 } };
+}
+
+export type BarisResepMasterTampil = {
+  bahan_id: number;
+  nama: string;
+  satuan: string;
+  jumlah: number;
+  harga_satuan: number;
+  harga_efektif: number;
+  biaya: number;
+};
+
+export type ResepMasterTampil = {
+  id: number;
+  nama: string;
+  q_factor_persen: number;
+  biaya_kemasan: number;
+  harga_jual: number;
+  harga_rekomendasi: number;
+  hpp_bahan: number;
+  hpp_q_factor: number;
+  hpp: number;
+  lengkap: boolean;
+  jumlah_bahan: number;
+  baris: BarisResepMasterTampil[];
+  dipakai_menu: { id: number; nama: string }[];
+};
+
+/** Daftar resep master berdiri sendiri lengkap dengan rincian HPP, 2x rekomendasi harga, dan menu tertaut. */
+export async function daftarResepMaster(): Promise<Hasil<ResepMasterTampil[]>> {
+  const [resepRes, rbRes, bahanRes, menuRes] = await Promise.all([
+    db<{
+      id: number;
+      nama: string;
+      q_factor_persen: number;
+      biaya_kemasan: number;
+      harga_jual: number;
+    }[]>("resep", {
+      q: "select=id,nama,q_factor_persen,biaya_kemasan,harga_jual&order=nama.asc",
+    }),
+    db<{ resep_id: number; bahan_id: number; jumlah: number }[]>("resep_bahan", {
+      q: "select=resep_id,bahan_id,jumlah",
+    }),
+    db<Bahan[]>("bahan", { q: "select=*" }),
+    db<{ id: number; nama: string; resep_id: number | null }[]>("menu", {
+      q: "select=id,nama,resep_id&order=nama.asc",
+    }),
+  ]);
+  if (!resepRes.ok) return { ok: false, pesan: resepRes.pesan };
+  if (!rbRes.ok) return { ok: false, pesan: rbRes.pesan };
+  if (!bahanRes.ok) return { ok: false, pesan: bahanRes.pesan };
+  if (!menuRes.ok) return { ok: false, pesan: menuRes.pesan };
+
+  const petaBahan = new Map(bahanRes.data.map((b) => [b.id, b]));
+  const barisPerResep = new Map<number, BarisResepMasterTampil[]>();
+  for (const rb of rbRes.data) {
+    const b = petaBahan.get(rb.bahan_id);
+    const hargaSatuan = b?.harga_satuan ?? 0;
+    const efektif = hargaEfektif(hargaSatuan, b?.yield_persen ?? 100);
+    const jumlah = Number(rb.jumlah);
+    const daftar = barisPerResep.get(rb.resep_id) ?? [];
+    daftar.push({
+      bahan_id: rb.bahan_id,
+      nama: b?.nama ?? `Bahan #${rb.bahan_id}`,
+      satuan: b?.satuan ?? "",
+      jumlah,
+      harga_satuan: hargaSatuan,
+      harga_efektif: efektif,
+      biaya: rp(jumlah * efektif),
+    });
+    barisPerResep.set(rb.resep_id, daftar);
+  }
+
+  const menuPerResep = new Map<number, { id: number; nama: string }[]>();
+  for (const m of menuRes.data) {
+    if (m.resep_id == null) continue;
+    const daftar = menuPerResep.get(m.resep_id) ?? [];
+    daftar.push({ id: m.id, nama: m.nama });
+    menuPerResep.set(m.resep_id, daftar);
+  }
+
+  return {
+    ok: true,
+    data: resepRes.data.map((r) => {
+      const baris = barisPerResep.get(r.id) ?? [];
+      const hppBahan = baris.reduce((n, b) => n + b.biaya, 0);
+      const qFactor = Number(r.q_factor_persen ?? 0);
+      const biayaKemasan = Number(r.biaya_kemasan ?? 0);
+      const rincian = rincianHppMenu(hppBahan, qFactor, biayaKemasan);
+      const hargaRekomendasi = rekomendasiHargaJual(rincian.total);
+      const hargaJual = Number(r.harga_jual ?? 0);
+      const lengkap = baris.length > 0 && baris.every((b) => b.harga_satuan > 0);
+      return {
+        id: r.id,
+        nama: r.nama,
+        q_factor_persen: rincian.qFactorPersen,
+        biaya_kemasan: rincian.biayaKemasan,
+        harga_jual: hargaJual > 0 ? hargaJual : hargaRekomendasi,
+        harga_rekomendasi: hargaRekomendasi,
+        hpp_bahan: rincian.hppBahan,
+        hpp_q_factor: rincian.hppQFactor,
+        hpp: rincian.total,
+        lengkap,
+        jumlah_bahan: baris.length,
+        baris,
+        dipakai_menu: menuPerResep.get(r.id) ?? [],
+      };
+    }),
+  };
+}
+
+/** Simpan atau perbarui resep master berdiri sendiri (dan sinkronkan menu tertaut secara atomik). */
+export async function simpanResepMaster(masuk: {
+  resep_id?: number | null;
+  nama: string;
+  baris: { bahan_id: number; jumlah: number }[];
+  q_factor_persen?: number;
+  biaya_kemasan?: number;
+  harga_jual?: number;
+}): Promise<Hasil<{ id: number }>> {
+  const nama = masuk.nama.trim().slice(0, 80);
+  if (!nama) return { ok: false, pesan: "Nama resep wajib diisi." };
+
+  const bersih = masuk.baris.filter((b) => Number(b.jumlah) > 0);
+  const bahanDipakai = new Set<number>();
+  for (const b of bersih) {
+    if (!Number.isInteger(b.bahan_id) || b.bahan_id <= 0) {
+      return { ok: false, pesan: "Bahan pada resep tidak sah." };
+    }
+    if (!Number.isFinite(b.jumlah) || b.jumlah <= 0) {
+      return { ok: false, pesan: "Jumlah bahan harus lebih dari 0." };
+    }
+    if (bahanDipakai.has(b.bahan_id)) {
+      return { ok: false, pesan: "Bahan yang sama tidak boleh ditambahkan dua kali dalam satu resep." };
+    }
+    bahanDipakai.add(b.bahan_id);
+  }
+  if (bersih.length === 0) {
+    return { ok: false, pesan: "Resep harus berisi minimal satu bahan." };
+  }
+
+  const qFactor = Number(masuk.q_factor_persen ?? 0);
+  if (!Number.isFinite(qFactor) || qFactor < 0 || qFactor > 100) {
+    return { ok: false, pesan: "Q-Factor harus antara 0 dan 100 persen." };
+  }
+  const biayaKemasan = Math.round(Number(masuk.biaya_kemasan ?? 0));
+  if (!Number.isFinite(biayaKemasan) || biayaKemasan < 0) {
+    return { ok: false, pesan: "Biaya kemasan tidak boleh negatif." };
+  }
+  const hargaJual = Math.round(Number(masuk.harga_jual ?? 0));
+  if (!Number.isFinite(hargaJual) || hargaJual < 0) {
+    return { ok: false, pesan: "Harga jual tidak boleh negatif." };
+  }
+
+  const idResep = masuk.resep_id && Number.isInteger(masuk.resep_id) && masuk.resep_id > 0
+    ? masuk.resep_id
+    : null;
+  const tulis = await db<number>("rpc/simpan_resep_master", {
+    method: "POST",
+    body: {
+      p_resep_id: idResep,
+      p_nama: nama,
+      p_baris: bersih.map((b) => ({ bahan_id: b.bahan_id, jumlah: Number(b.jumlah) })),
+      p_q_factor_persen: qFactor,
+      p_biaya_kemasan: biayaKemasan,
+      p_harga_jual: hargaJual,
+    },
+  });
+  if (!tulis.ok) return { ok: false, pesan: tulis.pesan };
+  const idBaru = Number(tulis.data);
+  if (!Number.isInteger(idBaru) || idBaru <= 0) {
+    return { ok: false, pesan: "Resep gagal disimpan." };
+  }
+  return { ok: true, data: { id: idBaru } };
+}
+
+/** Hapus resep master jika belum dipakai oleh menu mana pun. */
+export async function hapusResepMaster(resepId: number): Promise<Hasil<{ id: number }>> {
+  if (!Number.isInteger(resepId) || resepId <= 0) {
+    return { ok: false, pesan: "Resep tidak sah." };
+  }
+  const res = await db("rpc/hapus_resep_master", {
+    method: "POST",
+    body: { p_resep_id: resepId },
+  });
+  if (!res.ok) return { ok: false, pesan: res.pesan };
+  return { ok: true, data: { id: resepId } };
 }
 
 /** HPP satu porsi seluruh menu, untuk tab HPP di admin. */

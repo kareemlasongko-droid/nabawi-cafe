@@ -33,6 +33,7 @@ import {
   statusBahan,
   marginKotor,
   hppDenganTambahan,
+  rekomendasiHargaJual,
   TAMBAHAN_HPP_PERSEN,
 } from "../../app/lib/order/hpp.ts";
 
@@ -307,6 +308,15 @@ cek("omzet 0 → persen null, bukan 0 atau 100", nol.persen === null, String(nol
 
 const tanpaOmzet = marginKotor(0, 5000);
 cek("omzet 0 tapi ada HPP → laba negatif, persen tetap null", tanpaOmzet.laba === -5000 && tanpaOmzet.persen === null);
+
+// ═══ Rekomendasi Harga Jual (2x HPP) ═══════════════════════════════════
+console.log("\n── Rekomendasi harga jual ──");
+cek("HPP 0 → rekomendasi 0", rekomendasiHargaJual(0) === 0, String(rekomendasiHargaJual(0)));
+cek("HPP negatif → rekomendasi 0", rekomendasiHargaJual(-5000) === 0, String(rekomendasiHargaJual(-5000)));
+cek("HPP 14.700 → 29.000 (2x dibulatkan ke Rp1.000)", rekomendasiHargaJual(14700) === 29000, String(rekomendasiHargaJual(14700)));
+cek("HPP 15.300 → 31.000 (2x dibulatkan ke Rp1.000)", rekomendasiHargaJual(15300) === 31000, String(rekomendasiHargaJual(15300)));
+cek("HPP 15.000 → 30.000", rekomendasiHargaJual(15000) === 30000, String(rekomendasiHargaJual(15000)));
+cek("HPP 200 → minimal Rp1.000", rekomendasiHargaJual(200) === 1000, String(rekomendasiHargaJual(200)));
 
 console.log(`\n═══ ${lulus} lulus, ${gagal} gagal ═══`);
 process.exit(gagal > 0 ? 1 : 0);

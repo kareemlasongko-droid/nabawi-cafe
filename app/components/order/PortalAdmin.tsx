@@ -22,7 +22,7 @@ import { rupiah } from "@/app/lib/order/tipe";
 import { BilahStaf } from "./Kerangka";
 import type { KategoriMenu, Meja, Menu, PilihanMenu } from "@/app/lib/order/tipe";
 import type { AturanBiaya } from "@/app/lib/order/aturan";
-import { hppDenganTambahan, TAMBAHAN_HPP_PERSEN } from "@/app/lib/order/hpp";
+import { hppDenganTambahan, MARKUP_REKOMENDASI_HARGA, TAMBAHAN_HPP_PERSEN } from "@/app/lib/order/hpp";
 import {
   IkonCentang,
   IkonSilang,
@@ -44,7 +44,7 @@ import { TombolKepala } from "./TombolKepala";
 import { Sidebar } from "./Sidebar";
 import { saringMenu, type SaringanStatus } from "@/app/lib/order/saring";
 import { TabMeja } from "./TabMeja";
-import { TabStok } from "./TabStok";
+import { TabStok, type ResepMaster } from "./TabStok";
 import { KartuRingkasan } from "./KartuRingkasan";
 import { DaftarRiwayat } from "./DaftarRiwayat";
 import type { BarisRiwayat, RingkasanPenjualan } from "@/app/lib/order/riwayat";
@@ -76,6 +76,9 @@ export function PortalAdmin({
   const [tab, setTab] = useState<"menu" | "biaya" | "jam" | "meja" | "penjualan" | "stok">("penjualan");
   const [sidebarTerbuka, setSidebarTerbuka] = useState(true);
   const [menuResepAwalId, setMenuResepAwalId] = useState<number | null>(null);
+  const [resepMaster, setResepMaster] = useState<ResepMaster[]>([]);
+  const [resepAwalUntukMenu, setResepAwalUntukMenu] = useState<number | null>(null);
+  const [tabStokAwal, setTabStokAwal] = useState<"bahan" | "resep" | "catat" | "hpp">("bahan");
   useEffect(() => {
     try {
       if (window.localStorage.getItem("nabawi.sidebar") === "tutup") setSidebarTerbuka(false);
@@ -150,9 +153,24 @@ export function PortalAdmin({
     }
   }, [bisaUbah]);
 
+  const muatResepMaster = useCallback(async () => {
+    if (!bisaUbah) return;
+    try {
+      const res = await fetch("/api/order/stok?lihat=resep_master", { cache: "no-store" });
+      if (!res.ok) return;
+      const j = (await res.json()) as { resep?: ResepMaster[] };
+      if (Array.isArray(j.resep)) setResepMaster(j.resep);
+    } catch {
+      // Abaikan jika gagal sementara; dialog tetap memberi pesan jelas.
+    }
+  }, [bisaUbah]);
+
   useEffect(() => {
-    if (tab === "menu") void muatHppMenu();
-  }, [tab, menu.length, muatHppMenu]);
+    if (tab === "menu") {
+      void muatHppMenu();
+      void muatResepMaster();
+    }
+  }, [tab, menu.length, muatHppMenu, muatResepMaster]);
 
   const muatPenjualan = useCallback(async () => {
     setMuatPenjualanSibuk(true);
@@ -393,6 +411,7 @@ export function PortalAdmin({
   }
 
   async function simpanBaru(data: {
+    resep_id?: number;
     nama: string;
     deskripsi: string;
     harga: number;
@@ -405,12 +424,15 @@ export function PortalAdmin({
     setSibuk(true);
     setGalat("");
     try {
+      const pakaiResepMaster = Boolean(data.resep_id && data.resep_id > 0);
       const res = await fetch("/api/order/menu", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        // Menu baru disimpan sebagai draf; pelanggan baru bisa melihatnya
-        // setelah resep disimpan dan admin menekan Terbitkan.
-        body: JSON.stringify({ ...data, tersedia: false, draf: true, urutan: 99 }),
+        body: JSON.stringify(
+          pakaiResepMaster
+            ? data
+            : { ...data, tersedia: false, draf: true, urutan: 99 },
+        ),
       });
       const j = await res.json();
       if (!res.ok) {
@@ -420,13 +442,19 @@ export function PortalAdmin({
       const dibuat = Array.isArray(j.data) ? j.data[0] : j.data;
       if (dibuat) setMenu((d) => [...d, dibuat as Menu]);
       setBaru(false);
-      if (typeof dibuat?.id === "number") {
+      setResepAwalUntukMenu(null);
+      if (pakaiResepMaster) {
+        void muatHppMenu();
+        void muatResepMaster();
+        bersihkanSaringan();
+        setTersimpan("Menu ditambahkan dari resep dan langsung tampil");
+      } else if (typeof dibuat?.id === "number") {
         setMenuResepAwalId(dibuat.id);
         setTab("stok");
         window.scrollTo({ top: 0 });
+        bersihkanSaringan();
+        setTersimpan("Menu disimpan sebagai draf");
       }
-      bersihkanSaringan();
-      setTersimpan("Menu disimpan sebagai draf");
       setTimeout(() => setTersimpan(""), 2500);
       return true;
     } catch {
@@ -609,7 +637,11 @@ export function PortalAdmin({
             </p>
             <button
               type="button"
-              onClick={() => setBaru(true)}
+              onClick={() => {
+                setResepAwalUntukMenu(null);
+                void muatResepMaster();
+                setBaru(true);
+              }}
               disabled={!bisaUbah}
               className="tombol-utama h-11 shrink-0 px-3.5 text-[0.8125rem] sm:h-10"
             >
@@ -1076,7 +1108,25 @@ export function PortalAdmin({
 
       {tab === "meja" && <TabMeja meja={meja} />}
 
-      {tab === "stok" && <TabStok menuIdAwal={menuResepAwalId} onTerbitkan={terbitkanMenu} kategoriMenu={awal.kategori} />}
+      {tab === "stok" && (
+        <TabStok
+          menuIdAwal={menuResepAwalId}
+          tabAwal={tabStokAwal}
+          onTerbitkan={terbitkanMenu}
+          onBuatMenuDariResep={(resepId) => {
+            void muatResepMaster();
+            setResepAwalUntukMenu(resepId);
+            setTab("menu");
+            setBaru(true);
+            window.scrollTo({ top: 0 });
+          }}
+          onResepBerubah={() => {
+            void muatHppMenu();
+            void muatResepMaster();
+          }}
+          kategoriMenu={awal.kategori}
+        />
+      )}
 
       {tab === "jam" && (
         <div className="max-w-xl p-4 sm:p-6">
@@ -1216,9 +1266,22 @@ export function PortalAdmin({
       {baru && (
         <DialogMenu
           kategori={awal.kategori}
-          onTutup={() => setBaru(false)}
+          resepList={resepMaster}
+          resepAwalId={resepAwalUntukMenu}
+          onBuatResepDulu={() => {
+            setBaru(false);
+            setResepAwalUntukMenu(null);
+            setTabStokAwal("resep");
+            setTab("stok");
+            window.scrollTo({ top: 0 });
+          }}
+          onTutup={() => {
+            setBaru(false);
+            setResepAwalUntukMenu(null);
+          }}
           onSimpan={async (patch) => {
             await simpanBaru({
+              resep_id: patch.resep_id ?? undefined,
               nama: patch.nama ?? "",
               deskripsi: patch.deskripsi ?? "",
               harga: patch.harga ?? 0,
@@ -1283,51 +1346,66 @@ function ContohBiaya({ aturan }: { aturan: AturanBiaya }) {
 function DialogMenu({
   menu,
   kategori,
+  resepList = [],
+  resepAwalId = null,
+  onBuatResepDulu,
   onTutup,
   onSimpan,
   sibuk,
 }: {
   menu?: Menu;
   kategori: KategoriMenu[];
+  resepList?: ResepMaster[];
+  resepAwalId?: number | null;
+  onBuatResepDulu?: () => void;
   onTutup: () => void;
   onSimpan: (patch: Partial<Menu>) => void;
   sibuk: boolean;
 }) {
-  const [nama, setNama] = useState(menu?.nama ?? "");
+  const resepDefault = !menu
+    ? (resepList.find((r) => r.id === resepAwalId) ?? resepList[0] ?? null)
+    : null;
+  const [resepId, setResepId] = useState<string>(resepDefault ? String(resepDefault.id) : "");
+  const [nama, setNama] = useState(menu?.nama ?? resepDefault?.nama ?? "");
   const [deskripsi, setDeskripsi] = useState(menu?.deskripsi ?? "");
   const [fotoUrl, setFotoUrl] = useState(menu?.foto_url ?? "");
-  const [harga, setHarga] = useState(String(menu?.harga ?? ""));
+  const [harga, setHarga] = useState(
+    menu
+      ? String(menu.harga)
+      : resepDefault
+        ? String(resepDefault.harga_jual > 0 ? resepDefault.harga_jual : resepDefault.harga_rekomendasi)
+        : "",
+  );
   const [biayaKemasan, setBiayaKemasan] = useState(String(menu?.biaya_kemasan ?? 0));
   const [kategoriId, setKategoriId] = useState<string>(
     menu?.kategori_id ? String(menu.kategori_id) : String(kategori[0]?.id ?? "")
   );
-
-  /**
-   * Pilihan disimpan sebagai teks di state, bukan angka.
-   *
-   * Alasannya bukan kemalasan: kalau `tambah` disimpan sebagai number dan
-   * langsung dirapikan ke rupiah, admin yang mengetik "50000" akan melihat
-   * angkanya melompat jadi "50.000" di tengah pengetikan dan kursor pindah
-   * ke ujung. Teks mentah dipertahankan sampai disimpan; yang dirapikan
-   * hanya saat dihitung.
-   */
   const [pilihan, setPilihan] = useState<{ nama: string; tambah: string }[]>(
     () => (menu?.pilihan ?? []).map((p) => ({ nama: p.nama, tambah: p.tambah ? String(p.tambah) : "" }))
   );
   const [rekomendasi, setRekomendasi] = useState(menu?.rekomendasi === true);
 
+  // Bila daftar resep master selesai dimuat setelah dialog dibuka, pilih otomatis.
+  useEffect(() => {
+    if (menu || resepId || resepList.length === 0) return;
+    const pilih = resepList.find((r) => r.id === resepAwalId) ?? resepList[0];
+    if (!pilih) return;
+    setResepId(String(pilih.id));
+    if (!nama.trim()) setNama(pilih.nama);
+    if (!harga) setHarga(String(pilih.harga_jual > 0 ? pilih.harga_jual : pilih.harga_rekomendasi));
+  }, [menu, resepId, resepList, resepAwalId, nama, harga]);
+
+  const resepTerpilih = !menu ? resepList.find((r) => String(r.id) === resepId) ?? null : null;
+
   const angka = Number(harga.replace(/\D/g, "")) || 0;
   const angkaKemasan = Number(biayaKemasan.replace(/\D/g, "")) || 0;
-  // Baris pilihan yang namanya kosong diabaikan, bukan membuat seluruh
-  // penyimpanan gagal: admin sering menekan "+ Tambah pilihan" lalu berubah
-  // pikiran dan langsung menyimpan.
   const pilihanBersih = pilihan
     .map((p) => ({ nama: p.nama.trim(), tambah: Math.max(0, Math.round(Number(p.tambah.replace(/\D/g, "")) || 0)) }))
     .filter((p) => p.nama.length > 0);
   const namaPilihanGanda = pilihanBersih.some(
     (p, i) => pilihanBersih.findIndex((q) => q.nama.toLowerCase() === p.nama.toLowerCase()) !== i
   );
-  const sah = nama.trim().length > 0 && angka > 0 && !namaPilihanGanda;
+  const sah = nama.trim().length > 0 && angka > 0 && !namaPilihanGanda && (Boolean(menu) || Boolean(resepTerpilih));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1337,40 +1415,117 @@ function DialogMenu({
     return () => window.removeEventListener("keydown", onKey);
   }, [onTutup]);
 
+  const marginBaru = resepTerpilih && angka > 0
+    ? Math.round(((angka - resepTerpilih.hpp) / angka) * 100)
+    : null;
+  const foodCostBaru = resepTerpilih && angka > 0
+    ? Math.round((resepTerpilih.hpp / angka) * 100)
+    : null;
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="judul-dialog-menu"
-      className="fixed inset-0 z-50 grid place-items-center bg-tinta-900/50 p-4"
+      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-tinta-900/50 p-4"
     >
-      <div className="w-full max-w-md rounded-[0.875rem] bg-bersih-0 p-4 shadow-2xl">
+      <div className="my-auto w-full max-w-md rounded-[0.875rem] bg-bersih-0 p-4 shadow-2xl">
         <h3 id="judul-dialog-menu" className="text-[1.0625rem] font-extrabold text-tinta-900">
-          {menu ? "Ubah menu" : "Menu baru"}
+          {menu ? "Ubah menu" : "Tambah menu dari resep"}
         </h3>
         {!menu && (
           <p className="mt-1 text-[0.75rem] leading-snug text-tinta-500">
-            Langkah 1/2 · Isi detail menu. Setelah disimpan sebagai draf, Anda akan melanjutkan ke resep.
+            Pilih resep yang sudah dibuat, lalu isi nama dan deskripsi menu. Stok dikelola di bahan baku, bukan pada menu.
           </p>
         )}
 
+        {!menu && (
+          <div className="mt-3 rounded-[0.625rem] border border-bersih-200 bg-bersih-50 p-3">
+            {resepList.length === 0 ? (
+              <div>
+                <p className="text-[0.8125rem] font-bold text-sela-800">Belum ada resep tersedia</p>
+                <p className="mt-0.5 text-[0.75rem] leading-snug text-tinta-600">
+                  Buat resep terlebih dahulu di tab Stok → Resep untuk menghitung HPP dan rekomendasi harga.
+                </p>
+                {onBuatResepDulu && (
+                  <button
+                    type="button"
+                    onClick={onBuatResepDulu}
+                    className="tombol-utama mt-2.5 h-11 w-full text-[0.8125rem]"
+                  >
+                    Buat resep dulu
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                <label className="block text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-700">
+                  Pilih resep <span className="text-sela-700">*</span>
+                </label>
+                <select
+                  value={resepId}
+                  onChange={(e) => {
+                    const idBaru = e.target.value;
+                    const rLama = resepTerpilih;
+                    const rBaru = resepList.find((x) => String(x.id) === idBaru) ?? null;
+                    setResepId(idBaru);
+                    if (rBaru) {
+                      if (!nama.trim() || nama.trim() === rLama?.nama) setNama(rBaru.nama);
+                      setHarga(String(rBaru.harga_jual > 0 ? rBaru.harga_jual : rBaru.harga_rekomendasi));
+                    }
+                  }}
+                  className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-300 bg-bersih-0 px-2.5 text-[0.875rem] font-bold text-tinta-900 outline-none focus:border-forest-700"
+                >
+                  {resepList.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.nama} · HPP {rupiah(r.hpp)} · Rek {rupiah(r.harga_rekomendasi)}
+                    </option>
+                  ))}
+                </select>
+                {resepTerpilih && (
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[0.75rem]">
+                    <div className="text-tinta-700">
+                      <span className="font-semibold">HPP {rupiah(resepTerpilih.hpp)}</span>
+                      <span className="mx-1.5 text-tinta-500">·</span>
+                      <span className="font-bold text-sela-800">
+                        Rekomendasi ({MARKUP_REKOMENDASI_HARGA}×): {rupiah(resepTerpilih.harga_rekomendasi)}
+                      </span>
+                    </div>
+                    {resepTerpilih.harga_rekomendasi > 0 && angka !== resepTerpilih.harga_rekomendasi && (
+                      <button
+                        type="button"
+                        onClick={() => setHarga(String(resepTerpilih.harga_rekomendasi))}
+                        className="h-9 rounded-[0.5rem] border border-sela-700/30 bg-bersih-0 px-2.5 text-[0.6875rem] font-bold text-sela-800 hover:bg-sela-100"
+                      >
+                        Pakai rekomendasi
+                      </button>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
         <label className="mt-3 block text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
-          Nama
+          Nama menu <span className="text-sela-700">*</span>
         </label>
         <input
           value={nama}
           onChange={(e) => setNama(e.target.value)}
           maxLength={80}
+          placeholder="Mis. Nasi Goreng Kebuli Spesial"
           className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-100 px-3 text-[0.9375rem] text-tinta-900 outline-none focus:border-forest-700"
         />
 
         <label className="mt-2.5 block text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
-          Deskripsi satu baris
+          Deskripsi menu
         </label>
         <input
           value={deskripsi}
           onChange={(e) => setDeskripsi(e.target.value)}
           maxLength={240}
+          placeholder="Jelaskan cita rasa atau porsi dalam satu kalimat"
           className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-100 px-3 text-[0.9375rem] text-tinta-900 outline-none focus:border-forest-700"
         />
 
@@ -1392,7 +1547,7 @@ function DialogMenu({
         <div className="mt-2.5 grid grid-cols-2 gap-2">
           <div>
             <label className="block text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
-              Harga
+              Harga jual (editable)
             </label>
             <input
               value={harga}
@@ -1400,7 +1555,10 @@ function DialogMenu({
               inputMode="numeric"
               className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-100 px-3 text-[0.9375rem] font-bold tabular-nums text-tinta-900 outline-none focus:border-forest-700"
             />
-            <p className="mt-0.5 text-[0.6875rem] text-tinta-500">{rupiah(angka)}</p>
+            <p className="mt-0.5 text-[0.6875rem] text-tinta-500">
+              {rupiah(angka)}
+              {marginBaru !== null && foodCostBaru !== null ? ` · Margin ${marginBaru}% (FC ${foodCostBaru}%)` : ""}
+            </p>
           </div>
           <div>
             <label className="block text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
@@ -1420,17 +1578,21 @@ function DialogMenu({
           </div>
         </div>
 
-        <label className="mt-2.5 block text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
-          Biaya kemasan per porsi
-        </label>
-        <input
-          value={biayaKemasan}
-          onChange={(e) => setBiayaKemasan(e.target.value.replace(/\D/g, ""))}
-          inputMode="numeric"
-          placeholder="0"
-          className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-100 px-3 text-[0.9375rem] font-bold tabular-nums text-tinta-900 outline-none focus:border-forest-700"
-        />
-        <p className="mt-0.5 text-[0.6875rem] text-tinta-500">{rupiah(angkaKemasan)} · isi 0 jika tidak ada.</p>
+        {menu && (
+          <>
+            <label className="mt-2.5 block text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
+              Biaya kemasan per porsi
+            </label>
+            <input
+              value={biayaKemasan}
+              onChange={(e) => setBiayaKemasan(e.target.value.replace(/\D/g, ""))}
+              inputMode="numeric"
+              placeholder="0"
+              className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-100 px-3 text-[0.9375rem] font-bold tabular-nums text-tinta-900 outline-none focus:border-forest-700"
+            />
+            <p className="mt-0.5 text-[0.6875rem] text-tinta-500">{rupiah(angkaKemasan)} · isi 0 jika tidak ada.</p>
+          </>
+        )}
 
         {/* ── Pilihan / add-on ─────────────────────────────────────────
             Satu pilihan per item (keputusan pemilik). Kalau daftar kosong,
@@ -1555,21 +1717,20 @@ function DialogMenu({
             disabled={!sah || sibuk}
             onClick={() =>
               onSimpan({
+                resep_id: resepTerpilih?.id ?? undefined,
                 nama: nama.trim(),
                 deskripsi: deskripsi.trim(),
                 foto_url: fotoUrl.trim() || null,
                 harga: angka,
                 kategori_id: kategoriId ? Number(kategoriId) : null,
-                biaya_kemasan: angkaKemasan,
-                // Selalu dikirim, termasuk array kosong: itulah caranya
-                // menghapus semua pilihan dari sebuah menu.
+                biaya_kemasan: menu ? angkaKemasan : (resepTerpilih?.biaya_kemasan ?? 0),
                 pilihan: pilihanBersih,
                 rekomendasi,
               })
             }
             className="tombol-utama h-11 flex-1 text-[0.9375rem]"
           >
-            {sibuk ? "Menyimpan…" : menu ? "Simpan perubahan" : "Simpan & lanjut ke resep"}
+            {sibuk ? "Menyimpan…" : menu ? "Simpan perubahan" : "Terbitkan menu"}
           </button>
         </div>
       </div>

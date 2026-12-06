@@ -26,7 +26,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { rupiah, type KategoriMenu } from "@/app/lib/order/tipe";
-import { hargaEfektif, rincianHppMenu, hppDenganTambahan, TAMBAHAN_HPP_PERSEN } from "@/app/lib/order/hpp";
+import {
+  hargaEfektif,
+  rincianHppMenu,
+  rekomendasiHargaJual,
+  MARKUP_REKOMENDASI_HARGA,
+} from "@/app/lib/order/hpp";
 
 // ── Tipe respons API (bentuk persis yang dikirim /api/order/stok) ──────
 type Bahan = {
@@ -44,23 +49,28 @@ type Bahan = {
   nilai: number;
 };
 
-type Resep = {
+export type ResepMaster = {
+  id: number;
+  nama: string;
+  q_factor_persen: number;
+  biaya_kemasan: number;
+  harga_jual: number;
+  harga_rekomendasi: number;
+  hpp_bahan: number;
+  hpp_q_factor: number;
+  hpp: number;
+  lengkap: boolean;
+  jumlah_bahan: number;
   baris: {
     bahan_id: number;
     nama: string;
     satuan: string;
     jumlah: number;
     harga_satuan: number;
+    harga_efektif: number;
     biaya: number;
-    perkiraan: boolean;
   }[];
-  hpp: number;
-  hpp_bahan: number;
-  q_factor_persen: number;
-  hpp_q_factor: number;
-  biaya_kemasan: number;
-  lengkap: boolean;
-  perkiraan: boolean;
+  dipakai_menu: { id: number; nama: string }[];
 };
 
 type HppMenu = {
@@ -78,17 +88,6 @@ type HppMenu = {
   lengkap: boolean;
   perkiraan: boolean;
   jumlah_bahan: number;
-};
-
-type MenuResepAdmin = {
-  id: number;
-  nama: string;
-  harga: number;
-  kategori_id: number | null;
-  hpp: number;
-  jumlah_bahan: number;
-  biaya_kemasan: number;
-  q_factor_persen: number;
 };
 
 type HppHari = {
@@ -135,14 +134,22 @@ const LABEL_JENIS: Record<string, string> = {
 
 export function TabStok({
   menuIdAwal = null,
-  onTerbitkan,
-  kategoriMenu = [],
+  tabAwal,
+  onBuatMenuDariResep,
+  onResepBerubah,
 }: {
   menuIdAwal?: number | null;
+  tabAwal?: Bagian;
   onTerbitkan?: (id: number) => Promise<boolean>;
+  onBuatMenuDariResep?: (resepId: number) => void;
+  onResepBerubah?: () => void;
   kategoriMenu?: KategoriMenu[];
 }) {
-  const [bagian, setBagian] = useState<Bagian>(menuIdAwal ? "resep" : "bahan");
+  const [bagian, setBagian] = useState<Bagian>(tabAwal ?? (menuIdAwal ? "resep" : "bahan"));
+
+  useEffect(() => {
+    if (tabAwal) setBagian(tabAwal);
+  }, [tabAwal]);
 
   return (
     <div className="grid w-full min-w-0 max-w-full gap-4 overflow-x-clip p-4 sm:p-6">
@@ -173,7 +180,12 @@ export function TabStok({
       </div>
 
       {bagian === "bahan" && <BagianBahan />}
-      {bagian === "resep" && <BagianResep menuIdAwal={menuIdAwal} onTerbitkan={onTerbitkan} kategoriMenu={kategoriMenu} />}
+      {bagian === "resep" && (
+        <BagianResep
+          onBuatMenuDariResep={onBuatMenuDariResep}
+          onResepBerubah={onResepBerubah}
+        />
+      )}
       {bagian === "catat" && <BagianCatat />}
       {bagian === "hpp" && <BagianHpp />}
     </div>
@@ -733,77 +745,58 @@ function OpnameKecil({
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// Resep
+// Resep Master & Perhitungan HPP + Rekomendasi Harga Jual
 // ─────────────────────────────────────────────────────────────────────
 
 function BagianResep({
-  menuIdAwal = null,
-  onTerbitkan,
-  kategoriMenu = [],
+  onBuatMenuDariResep,
+  onResepBerubah,
 }: {
-  menuIdAwal?: number | null;
-  onTerbitkan?: (id: number) => Promise<boolean>;
-  kategoriMenu?: KategoriMenu[];
+  onBuatMenuDariResep?: (resepId: number) => void;
+  onResepBerubah?: () => void;
 }) {
-  const [menu, setMenu] = useState<MenuResepAdmin[] | null>(null);
+  const [resepList, setResepList] = useState<ResepMaster[] | null>(null);
   const [bahan, setBahan] = useState<Bahan[]>([]);
   const [cari, setCari] = useState("");
-  const [kategoriSaring, setKategoriSaring] = useState<number | "semua" | "tanpa">("semua");
-  const [dipilih, setDipilih] = useState<number | null>(menuIdAwal);
+  const [dipilihId, setDipilihId] = useState<number | null>(null);
+  const [modeBaru, setModeBaru] = useState(false);
   const [pesan, setPesan] = useState("");
 
   const muat = useCallback(async () => {
     try {
-      const [mRes, bRes] = await Promise.all([
-        fetch("/api/order/stok?lihat=menu", { cache: "no-store" }),
+      const [rRes, bRes] = await Promise.all([
+        fetch("/api/order/stok?lihat=resep_master", { cache: "no-store" }),
         fetch("/api/order/stok?lihat=bahan", { cache: "no-store" }),
       ]);
-      const m = await mRes.json();
-      const b = await bRes.json();
-      if (!mRes.ok) {
-        setPesan(m.pesan ?? "Daftar menu gagal dibaca.");
+      const rJson = await rRes.json();
+      const bJson = await bRes.json();
+      if (!rRes.ok) {
+        setPesan(rJson.pesan ?? "Daftar resep gagal dibaca.");
         return;
       }
-      setMenu(m.menu ?? []);
-      setBahan(b.bahan ?? []);
+      setResepList(rJson.resep ?? []);
+      setBahan(bJson.bahan ?? []);
     } catch {
       setPesan("Koneksi terputus.");
     }
   }, []);
 
   useEffect(() => {
-    muat();
+    void muat();
   }, [muat]);
 
-  const menuSetelahCari = useMemo(() => {
+  const resepTersaring = useMemo(() => {
     const q = cari.trim().toLocaleLowerCase("id-ID");
-    return (menu ?? []).filter((m) => {
+    return (resepList ?? []).filter((r) => {
       if (!q) return true;
-      const namaKategori = kategoriMenu.find((k) => k.id === m.kategori_id)?.nama ?? "Tanpa kategori";
-      return `${m.nama} ${namaKategori}`.toLocaleLowerCase("id-ID").includes(q);
+      const namaMenuTerkait = r.dipakai_menu.map((m) => m.nama).join(" ");
+      return `${r.nama} ${namaMenuTerkait}`.toLocaleLowerCase("id-ID").includes(q);
     });
-  }, [menu, cari, kategoriMenu]);
+  }, [resepList, cari]);
 
-  const jumlahPerKategori = useMemo(() => {
-    const jumlah = new Map<number, number>();
-    for (const m of menuSetelahCari) {
-      if (m.kategori_id !== null) jumlah.set(m.kategori_id, (jumlah.get(m.kategori_id) ?? 0) + 1);
-    }
-    return jumlah;
-  }, [menuSetelahCari]);
-  const jumlahTanpaKategori = menuSetelahCari.filter((m) => m.kategori_id === null).length;
-  const menuTersaring = useMemo(
-    () => menuSetelahCari.filter((m) => {
-      if (kategoriSaring === "semua") return true;
-      if (kategoriSaring === "tanpa") return m.kategori_id === null;
-      return m.kategori_id === kategoriSaring;
-    }),
-    [menuSetelahCari, kategoriSaring],
-  );
-  const terpilih = menu?.find((m) => m.id === dipilih);
-  const namaKategori = (id: number | null) => id === null
-    ? "Tanpa kategori"
-    : kategoriMenu.find((k) => k.id === id)?.nama ?? "Kategori lain";
+  const terpilih = !modeBaru && dipilihId !== null
+    ? (resepList ?? []).find((r) => r.id === dipilihId) ?? null
+    : null;
 
   return (
     <div className="grid gap-3">
@@ -811,13 +804,59 @@ function BagianResep({
 
       {bahan.length === 0 && !pesan && (
         <KotakKosong
-          judul="Belum ada bahan"
-          isi="Isi tab Bahan dulu. Resep menghubungkan menu ke bahan baku."
+          judul="Belum ada bahan baku"
+          isi="Tambahkan bahan di tab Bahan dulu. Stok dikelola per bahan, bukan per menu."
         />
       )}
 
-      {bahan.length > 0 && menu && (
+      {bahan.length > 0 && resepList && (
         <>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-3 shadow-[0_1px_2px_rgba(22,19,15,0.04)]">
+            <div className="min-w-0">
+              <p className="text-[0.875rem] font-extrabold text-tinta-900">
+                Resep &amp; perhitungan harga jual
+              </p>
+              <p className="mt-0.5 text-[0.75rem] leading-snug text-tinta-500">
+                Susun takaran bahan untuk menghitung HPP dan rekomendasi harga jual ({MARKUP_REKOMENDASI_HARGA}× HPP), lalu jadikan menu siap jual.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setModeBaru(true);
+                setDipilihId(null);
+              }}
+              className="tombol-utama h-11 shrink-0 px-4 text-[0.8125rem]"
+            >
+              + Resep baru
+            </button>
+          </div>
+
+          {(modeBaru || terpilih) && (
+            <FormResepMaster
+              key={modeBaru ? "baru" : `edit-${terpilih?.id}`}
+              resep={terpilih}
+              bahan={bahan}
+              onTutup={() => {
+                setModeBaru(false);
+                setDipilihId(null);
+              }}
+              onTersimpan={async (idBaru) => {
+                setModeBaru(false);
+                setDipilihId(idBaru);
+                await muat();
+                onResepBerubah?.();
+              }}
+              onTerhapus={async () => {
+                setModeBaru(false);
+                setDipilihId(null);
+                await muat();
+                onResepBerubah?.();
+              }}
+              onBuatMenuDariResep={onBuatMenuDariResep}
+            />
+          )}
+
           <section className="rounded-[0.875rem] bg-bersih-0 p-2.5 shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)]">
             <label className="relative block">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-tinta-500" aria-hidden="true">⌕</span>
@@ -827,79 +866,37 @@ function BagianResep({
                 onChange={(e) => setCari(e.target.value)}
                 type="search"
                 inputMode="search"
-                placeholder="Cari resep atau menu…"
+                placeholder="Cari nama resep atau menu terkait…"
                 aria-label="Cari resep atau menu"
                 className="h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 pl-9 pr-3 text-[0.9375rem] text-tinta-900 outline-none placeholder:text-tinta-500 focus:border-tinta-700"
               />
             </label>
-
-            <div role="group" aria-label="Saring resep berdasarkan kategori menu" className="mt-2 flex w-full min-w-0 max-w-full gap-1.5 overflow-x-auto overscroll-x-contain pb-0.5 touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <button
-                type="button"
-                onClick={() => setKategoriSaring("semua")}
-                aria-pressed={kategoriSaring === "semua"}
-                className={[
-                  "flex h-11 shrink-0 items-center gap-1 rounded-full px-3 text-[0.8125rem] font-bold transition sm:h-9",
-                  kategoriSaring === "semua" ? "bg-forest-900 text-cream-50" : "bg-bersih-100 text-tinta-700 hover:bg-bersih-200",
-                ].join(" ")}
-              >
-                Semua <span className="tabular-nums opacity-60">{menuSetelahCari.length}</span>
-              </button>
-              {kategoriMenu.map((kategori) => {
-                const jumlah = jumlahPerKategori.get(kategori.id) ?? 0;
-                const aktif = kategoriSaring === kategori.id;
-                return (
-                  <button
-                    key={kategori.id}
-                    type="button"
-                    onClick={() => setKategoriSaring(aktif ? "semua" : kategori.id)}
-                    aria-pressed={aktif}
-                    className={[
-                      "flex h-11 shrink-0 items-center gap-1 rounded-full px-3 text-[0.8125rem] font-bold transition sm:h-9",
-                      aktif ? "bg-forest-900 text-cream-50" : "bg-bersih-100 text-tinta-700 hover:bg-bersih-200",
-                    ].join(" ")}
-                  >
-                    {kategori.nama} <span className="tabular-nums opacity-60">{jumlah}</span>
-                  </button>
-                );
-              })}
-              {jumlahTanpaKategori > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setKategoriSaring(kategoriSaring === "tanpa" ? "semua" : "tanpa")}
-                  aria-pressed={kategoriSaring === "tanpa"}
-                  className={[
-                    "flex h-11 shrink-0 items-center gap-1 rounded-full px-3 text-[0.8125rem] font-bold transition sm:h-9",
-                    kategoriSaring === "tanpa" ? "bg-forest-900 text-cream-50" : "bg-bersih-100 text-tinta-700 hover:bg-bersih-200",
-                  ].join(" ")}
-                >
-                  Tanpa kategori <span className="tabular-nums opacity-60">{jumlahTanpaKategori}</span>
-                </button>
-              )}
-            </div>
             <p aria-live="polite" className="mt-2 text-right text-[0.6875rem] tabular-nums text-tinta-500">
-              {menuTersaring.length} dari {menu.length} menu
+              {resepTersaring.length} dari {resepList.length} resep
             </p>
           </section>
 
-          {menuTersaring.length === 0 ? (
+          {resepTersaring.length === 0 ? (
             <KotakKosong
-              judul={menu.length === 0 ? "Belum ada menu" : "Resep tidak ditemukan"}
-              isi={menu.length === 0 ? "Tambahkan menu terlebih dahulu untuk membuat resep." : "Coba kata pencarian atau kategori lain."}
+              judul={resepList.length === 0 ? "Belum ada resep" : "Resep tidak ditemukan"}
+              isi={resepList.length === 0 ? "Tekan “+ Resep baru” untuk membuat resep pertama Anda." : "Coba kata pencarian lain."}
             />
           ) : (
             <ul
               className="grid w-full min-w-0 gap-3"
               style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 16rem), 1fr))" }}
             >
-              {menuTersaring.map((m) => {
-                const aktif = dipilih === m.id;
-                const adaResep = m.jumlah_bahan > 0;
+              {resepTersaring.map((r) => {
+                const aktif = !modeBaru && dipilihId === r.id;
+                const dipakai = r.dipakai_menu.length;
                 return (
-                  <li key={m.id}>
+                  <li key={r.id}>
                     <button
                       type="button"
-                      onClick={() => setDipilih(m.id)}
+                      onClick={() => {
+                        setModeBaru(false);
+                        setDipilihId(r.id);
+                      }}
                       aria-pressed={aktif}
                       className={[
                         "flex h-full min-h-36 w-full flex-col gap-3 rounded-[0.875rem] border bg-bersih-0 p-3 text-left shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)] transition",
@@ -908,26 +905,41 @@ function BagianResep({
                     >
                       <div className="flex min-w-0 items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <h3 className="line-clamp-2 text-[0.9375rem] font-extrabold leading-snug text-tinta-900">{m.nama}</h3>
-                          <span className="mt-1 inline-flex max-w-full rounded-full bg-bersih-100 px-2 py-0.5 text-[0.6875rem] font-bold text-tinta-600">
-                            <span className="truncate">{namaKategori(m.kategori_id)}</span>
-                          </span>
+                          <h3 className="line-clamp-2 text-[0.9375rem] font-extrabold leading-snug text-tinta-900">
+                            {r.nama}
+                          </h3>
+                          <p className="mt-0.5 text-[0.6875rem] font-semibold text-tinta-500">
+                            {r.jumlah_bahan} bahan
+                            {dipakai > 0 ? ` · dipakai di ${dipakai} menu` : " · siap dijadikan menu"}
+                          </p>
                         </div>
-                        <span className={[
-                          "shrink-0 rounded-full px-2 py-1 text-[0.6875rem] font-extrabold",
-                          adaResep ? "bg-daun-100 text-forest-900" : "bg-sela-50 text-sela-800 border border-sela-200",
-                        ].join(" ")}>
-                          {adaResep ? `${m.jumlah_bahan} bahan` : "Perlu resep"}
+                        <span
+                          className={[
+                            "shrink-0 rounded-full px-2 py-1 text-[0.6875rem] font-extrabold",
+                            dipakai > 0
+                              ? "bg-daun-100 text-forest-900"
+                              : "border border-sela-200 bg-sela-50 text-sela-800",
+                          ].join(" ")}
+                        >
+                          {dipakai > 0 ? "Terhubung" : "Siap pakai"}
                         </span>
                       </div>
                       <div className="mt-auto grid grid-cols-2 gap-2 border-t border-bersih-100 pt-2">
                         <span className="flex flex-col gap-0.5">
-                          <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">Harga jual</span>
-                          <span className="text-[0.8125rem] font-extrabold tabular-nums text-tinta-900">{rupiah(m.harga)}</span>
+                          <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
+                            HPP / porsi
+                          </span>
+                          <span className="text-[0.8125rem] font-extrabold tabular-nums text-forest-900">
+                            {rupiah(r.hpp)}
+                          </span>
                         </span>
                         <span className="flex flex-col gap-0.5">
-                          <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">HPP / porsi</span>
-                          <span className="text-[0.8125rem] font-extrabold tabular-nums text-forest-900">{rupiah(m.hpp)}</span>
+                          <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
+                            Harga jual
+                          </span>
+                          <span className="text-[0.8125rem] font-extrabold tabular-nums text-tinta-900">
+                            {rupiah(r.harga_jual)}
+                          </span>
                         </span>
                       </div>
                     </button>
@@ -936,74 +948,49 @@ function BagianResep({
               })}
             </ul>
           )}
-
-          {terpilih && (
-            <EditorResep
-              menu={terpilih}
-              bahan={bahan}
-              onSelesai={muat}
-              draf={menuIdAwal === terpilih.id && !!onTerbitkan}
-              onTerbitkan={onTerbitkan}
-            />
-          )}
         </>
       )}
     </div>
   );
 }
 
-function EditorResep({
-  menu,
+function FormResepMaster({
+  resep,
   bahan,
-  onSelesai,
-  draf = false,
-  onTerbitkan,
+  onTutup,
+  onTersimpan,
+  onTerhapus,
+  onBuatMenuDariResep,
 }: {
-  menu: { id: number; nama: string; harga: number; hpp: number; biaya_kemasan: number; q_factor_persen: number };
+  resep: ResepMaster | null;
   bahan: Bahan[];
-  onSelesai: () => void;
-  draf?: boolean;
-  onTerbitkan?: (id: number) => Promise<boolean>;
+  onTutup: () => void;
+  onTersimpan: (id: number) => Promise<void>;
+  onTerhapus: () => Promise<void>;
+  onBuatMenuDariResep?: (resepId: number) => void;
 }) {
-  const [resep, setResep] = useState<Resep | null>(null);
-  const [baris, setBaris] = useState<{ bahan_id: number; jumlah: string }[]>([]);
-  const [qFactor, setQFactor] = useState("0");
-  const [pesan, setPesan] = useState("");
-  const [sibuk, setSibuk] = useState(false);
+  const [nama, setNama] = useState(resep?.nama ?? "");
+  const [baris, setBaris] = useState<{ bahan_id: number; jumlah: string }[]>(() =>
+    resep && resep.baris.length > 0
+      ? resep.baris.map((b) => ({ bahan_id: b.bahan_id, jumlah: String(b.jumlah) }))
+      : bahan[0]
+        ? [{ bahan_id: bahan[0].id, jumlah: "" }]
+        : [],
+  );
+  const [qFactor, setQFactor] = useState(String(resep?.q_factor_persen ?? 0));
+  const [biayaKemasan, setBiayaKemasan] = useState(String(resep?.biaya_kemasan ?? 0));
+  const [hargaJual, setHargaJual] = useState(
+    resep ? String(resep.harga_jual > 0 ? resep.harga_jual : resep.harga_rekomendasi) : "",
+  );
+  const [hargaManual, setHargaManual] = useState(Boolean(resep));
   const [kotor, setKotor] = useState(false);
-  const [terbitkanSibuk, setTerbitkanSibuk] = useState(false);
-  const [menuDraf, setMenuDraf] = useState(draf);
-
-  const muat = useCallback(async () => {
-    setPesan("");
-    try {
-      const r = await fetch(`/api/order/stok?lihat=resep&menu_id=${menu.id}`, { cache: "no-store" });
-      const j = await r.json();
-      if (!r.ok) {
-        setPesan(j.pesan ?? "Resep gagal dibaca.");
-        return;
-      }
-      setResep(j);
-      setBaris(j.baris.map((b: { bahan_id: number; jumlah: number }) => ({ bahan_id: b.bahan_id, jumlah: String(b.jumlah) })));
-      setQFactor(String(j.q_factor_persen ?? menu.q_factor_persen ?? 0));
-      setKotor(false);
-    } catch {
-      setPesan("Koneksi terputus.");
-    }
-  }, [menu.id, menu.q_factor_persen]);
-
-  useEffect(() => {
-    muat();
-  }, [muat]);
-
-  useEffect(() => {
-    setMenuDraf(draf);
-  }, [menu.id, draf]);
+  const [sibuk, setSibuk] = useState(false);
+  const [pesan, setPesan] = useState("");
 
   /*
-    HPP dihitung LANGSUNG saat mengetik, memakai harga bahan yang sudah
-    dimuat. Itu yang membuat layar ini berguna: admin bisa mengubah takaran
-    dan melihat akibatnya pada margin sebelum menyimpan.
+    HPP & rekomendasi harga jual dihitung LANGSUNG saat mengetik.
+    Resep baru otomatis mengikuti rekomendasi 2× HPP sampai admin menyunting
+    kolom harga jual secara manual.
   */
   const hppDraf = useMemo(() => {
     let hppBahan = 0;
@@ -1015,12 +1002,36 @@ function EditorResep({
       if (bh.harga_satuan <= 0) adaKosong = true;
       hppBahan += Math.round(jml * hargaEfektif(bh.harga_satuan, bh.yield_persen ?? 100));
     }
-    const rincian = rincianHppMenu(hppBahan, Number(qFactor), menu.biaya_kemasan ?? 0);
-    return { ...rincian, adaKosong };
-  }, [baris, bahan, qFactor, menu.biaya_kemasan]);
+    const rincian = rincianHppMenu(
+      hppBahan,
+      Number(qFactor),
+      Math.max(0, Math.round(Number(biayaKemasan.replace(/\D/g, "")) || 0)),
+    );
+    const rekomendasi = rekomendasiHargaJual(rincian.total);
+    return { ...rincian, adaKosong, rekomendasi };
+  }, [baris, bahan, qFactor, biayaKemasan]);
+
+  useEffect(() => {
+    if (!hargaManual) {
+      setHargaJual(hppDraf.rekomendasi > 0 ? String(hppDraf.rekomendasi) : "");
+    }
+  }, [hargaManual, hppDraf.rekomendasi]);
+
+  const hargaJualAngka = Math.max(0, Math.round(Number(hargaJual.replace(/\D/g, "")) || 0));
+  const margin = hargaJualAngka > 0
+    ? Math.round(((hargaJualAngka - hppDraf.total) / hargaJualAngka) * 100)
+    : null;
+  const foodCost = hargaJualAngka > 0
+    ? Math.round((hppDraf.total / hargaJualAngka) * 100)
+    : null;
 
   const simpan = async () => {
     if (sibuk) return;
+    const namaBersih = nama.trim();
+    if (!namaBersih) {
+      setPesan("Nama resep wajib diisi.");
+      return;
+    }
     const barisTerisi = baris.filter((b) => b.jumlah.trim() !== "");
     if (barisTerisi.length === 0) {
       setPesan("Resep harus berisi minimal satu bahan dengan takaran.");
@@ -1044,6 +1055,7 @@ function EditorResep({
       }
       bahanTerpilih.add(b.bahan_id);
     }
+
     setSibuk(true);
     setPesan("");
     try {
@@ -1051,14 +1063,13 @@ function EditorResep({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          aksi: "resep",
-          menu_id: menu.id,
+          aksi: "simpan_resep_master",
+          resep_id: resep?.id ?? null,
+          nama: namaBersih,
           q_factor_persen: qFactorPersen,
-          // `perkiraan: false` — resep yang diketik manusia di layar ini
-          // dianggap sudah diverifikasi. Hanya resep yang diisi sistem
-          // (seed) yang ditandai perkiraan.
-          baris: barisTerisi.map((b) => ({ bahan_id: b.bahan_id, jumlah: Number(b.jumlah), perkiraan: false })),
-          oleh: "admin",
+          biaya_kemasan: Math.max(0, Math.round(Number(biayaKemasan.replace(/\D/g, "")) || 0)),
+          harga_jual: hargaJualAngka,
+          baris: barisTerisi.map((b) => ({ bahan_id: b.bahan_id, jumlah: Number(b.jumlah) })),
         }),
       });
       const j = await r.json();
@@ -1066,10 +1077,9 @@ function EditorResep({
         setPesan(j.pesan ?? "Resep gagal disimpan.");
         return;
       }
-      setPesan(`Tersimpan (${j.data.jumlah} bahan).`);
       setKotor(false);
-      await muat();
-      onSelesai();
+      setPesan("Resep & harga jual tersimpan.");
+      await onTersimpan(Number(j.data?.id ?? resep?.id ?? 0));
     } catch {
       setPesan("Koneksi terputus. Resep belum tersimpan.");
     } finally {
@@ -1078,217 +1088,305 @@ function EditorResep({
   };
 
   const hapusResep = async () => {
-    if (sibuk || !resep?.baris.length) return;
-    const setuju = window.confirm(
-      `Hapus resep ${menu.nama}? Menu akan dijadikan draf dan dinonaktifkan, sehingga tidak tampil dan tidak bisa dipesan sampai resep dibuat lagi dan diterbitkan.`,
-    );
-    if (!setuju) return;
-
+    if (!resep || sibuk) return;
+    if (resep.dipakai_menu.length > 0) {
+      setPesan("Resep masih dipakai oleh menu. Hapus menunya dulu jika ingin menghapus resep ini.");
+      return;
+    }
+    if (!window.confirm(`Hapus resep “${resep.nama}” secara permanen?`)) return;
     setSibuk(true);
     setPesan("");
     try {
       const r = await fetch("/api/order/stok", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ aksi: "hapus_resep", menu_id: menu.id, oleh: "admin" }),
+        body: JSON.stringify({ aksi: "hapus_resep_master", resep_id: resep.id }),
       });
       const j = await r.json();
       if (!r.ok) {
         setPesan(j.pesan ?? "Resep gagal dihapus.");
         return;
       }
-      setMenuDraf(true);
-      await muat();
-      onSelesai();
-      setPesan("Resep dihapus. Menu dinonaktifkan dan kembali menjadi draf.");
+      await onTerhapus();
     } catch {
-      setPesan("Koneksi terputus. Resep belum dipastikan terhapus.");
+      setPesan("Koneksi terputus. Resep belum terhapus.");
     } finally {
       setSibuk(false);
     }
   };
 
-  const margin = menu.harga > 0 ? Math.round(((menu.harga - hppDraf.total) / menu.harga) * 1000) / 10 : null;
-  const foodCost = menu.harga > 0 ? Math.round((hppDraf.total / menu.harga) * 1000) / 10 : null;
-
   return (
-    <div className="rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-3">
-      <div className="flex items-baseline gap-2">
-        <p className="min-w-0 flex-1 truncate text-[0.875rem] font-extrabold text-tinta-900">
-          {menu.nama}
+    <div className="rounded-[0.875rem] border border-forest-700/25 bg-bersih-0 p-4 shadow-[0_1px_2px_rgba(22,19,15,0.04),0_8px_20px_-12px_rgba(22,19,15,0.18)]">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-forest-700">
+            {resep ? "Sunting resep" : "Buat resep baru"}
+          </p>
+          <h3 className="text-[1rem] font-extrabold text-tinta-900">
+            {resep ? resep.nama : "Resep baru"}
+          </h3>
+        </div>
+        <button
+          type="button"
+          onClick={onTutup}
+          className="h-11 rounded-[0.5rem] border border-bersih-200 px-3 text-[0.75rem] font-bold text-tinta-700 hover:bg-bersih-100 sm:h-9"
+        >
+          Tutup
+        </button>
+      </div>
+
+      {resep && resep.dipakai_menu.length > 0 && (
+        <p className="mt-2 rounded-[0.5rem] border border-daun-100 bg-daun-100/60 px-3 py-1.5 text-[0.75rem] text-forest-900">
+          Terhubung ke menu:{" "}
+          <strong>{resep.dipakai_menu.map((m) => m.nama).join(", ")}</strong>. Perubahan takaran bahan otomatis ikut menyinkronkan HPP menu tersebut.
         </p>
-        <span className="shrink-0 text-[0.75rem] tabular-nums text-tinta-500">
-          jual {rupiah(menu.harga)}
+      )}
+
+      <label className="mt-3 block">
+        <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
+          Nama resep <span className="text-sela-700">*</span>
         </span>
-      </div>
-
-      {menuDraf && (
-        <p className="mt-1 rounded border border-sela-200 bg-sela-50 px-2 py-1 text-[0.75rem] leading-snug text-sela-800">
-          Menu ini masih draf dan belum tampil untuk pelanggan sampai resep disimpan dan menu diterbitkan.
-        </p>
-      )}
-
-      {resep?.perkiraan && (
-        <p className="mt-1 rounded bg-sela-50 px-2 py-1 text-[0.75rem] leading-snug text-sela-800">
-          Resep ini <strong>perkiraan</strong> — diisi sistem, belum dicocokkan dengan takaran
-          dapur. HPP-nya belum bisa dipakai mengambil keputusan harga.
-        </p>
-      )}
-
-      <div className="mt-2 grid gap-1.5">
-        {baris.map((b, i) => {
-          const bh = bahan.find((x) => x.id === b.bahan_id);
-          const biaya = Math.round((Number(b.jumlah) || 0) * hargaEfektif(bh?.harga_satuan ?? 0, bh?.yield_persen ?? 100));
-          return (
-            <div key={i} className="flex items-center gap-1.5">
-              <select
-                value={b.bahan_id}
-                onChange={(e) => {
-                  setBaris((l) => l.map((x, k) => (k === i ? { ...x, bahan_id: Number(e.target.value) } : x)));
-                  setKotor(true);
-                }}
-                className="h-11 w-full min-w-0 rounded-[0.5rem] border border-bersih-200 px-1.5 text-[0.875rem] sm:h-8 sm:w-auto sm:flex-1 sm:text-[0.75rem]"
-              >
-                {bahan.map((x) => (
-                  <option
-                    key={x.id}
-                    value={x.id}
-                    disabled={baris.some((lain, indeks) => indeks !== i && lain.bahan_id === x.id)}
-                  >
-                    {x.nama} ({x.satuan})
-                  </option>
-                ))}
-              </select>
-              <input
-                value={b.jumlah}
-                onChange={(e) => {
-                  setBaris((l) => l.map((x, k) => (k === i ? { ...x, jumlah: e.target.value } : x)));
-                  setKotor(true);
-                }}
-                inputMode="decimal"
-                className="h-11 w-24 flex-1 rounded-[0.5rem] border border-bersih-200 px-2 text-right text-[0.875rem] tabular-nums outline-none sm:h-8 sm:w-16 sm:flex-none sm:px-1.5 sm:text-[0.75rem]"
-              />
-              <span className="w-16 shrink-0 text-right text-[0.6875rem] tabular-nums text-tinta-500">
-                {rupiah(biaya)}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setBaris((l) => l.filter((_, k) => k !== i));
-                  setKotor(true);
-                }}
-                aria-label={`Hapus ${bh?.nama ?? "bahan"}`}
-                className="h-11 w-9 shrink-0 text-[1.0625rem] text-tinta-500 sm:h-8 sm:w-6 sm:text-[0.875rem]"
-              >
-                ×
-              </button>
-            </div>
-          );
-        })}
-      </div>
-
-      <button
-        type="button"
-        onClick={() => {
-          const berikutnya = bahan.find((x) => !baris.some((b) => b.bahan_id === x.id));
-          if (!berikutnya) {
-            setPesan("Semua bahan sudah dipakai dalam resep ini.");
-            return;
-          }
-          setBaris((l) => [...l, { bahan_id: berikutnya.id, jumlah: "" }]);
-          setKotor(true);
-          setPesan("");
-        }}
-        className="mt-1.5 h-11 w-full sm:h-8 rounded-[0.5rem] border border-dashed border-bersih-200 text-[0.8125rem] font-bold text-tinta-700"
-      >
-        + Bahan
-      </button>
-
-      <label className="mt-2 flex items-center justify-between gap-3 border-t border-bersih-200 pt-2 text-[0.6875rem] font-bold text-tinta-700">
-        <span>Q-Factor resep (%)</span>
         <input
-          type="number"
-          min={0}
-          max={100}
-          step="0.1"
-          value={qFactor}
-          onChange={(e) => { setQFactor(e.target.value); setKotor(true); }}
-          aria-label={`Q-Factor resep ${menu.nama} dalam persen`}
-          className="h-9 w-24 rounded border border-bersih-200 px-2 text-right text-[0.8125rem]"
+          value={nama}
+          onChange={(e) => {
+            setNama(e.target.value);
+            setKotor(true);
+          }}
+          maxLength={80}
+          placeholder="Mis. Nasi Goreng Kebuli"
+          className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 px-3 text-[0.9375rem] text-tinta-900 outline-none focus:border-forest-700"
         />
       </label>
-      <p className="text-[0.6875rem] leading-snug text-tinta-500">
-        Cadangan biaya kecil yang belum tercatat di bahan; default 0%. Yield sudah menangani susut bahan.
-      </p>
 
-      <div className="mt-1 grid gap-0.5 rounded bg-bersih-50 p-2 text-[0.6875rem]">
-        <div className="flex justify-between"><span>Subtotal bahan siap pakai</span><span>{rupiah(hppDraf.hppBahan)}</span></div>
-        <div className="flex justify-between"><span>Q-Factor ({qFactor || 0}%)</span><span>{rupiah(hppDraf.hppQFactor)}</span></div>
-        <div className="flex justify-between"><span>Kemasan / porsi</span><span>{rupiah(hppDraf.biayaKemasan)}</span></div>
-        <div className="flex justify-between border-t border-bersih-200 pt-1 font-extrabold">
-          <span>Total HPP / porsi</span><span>{rupiah(hppDraf.total)}</span>
+      <div className="mt-3">
+        <div className="mb-1.5 flex items-baseline justify-between gap-2">
+          <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
+            Komposisi bahan baku (per 1 porsi)
+          </span>
+          <span className="text-[0.6875rem] text-tinta-500">Stok dikelola di Bahan</span>
         </div>
-        <div className="flex justify-between text-tinta-500">
-          <span>HPP +{TAMBAHAN_HPP_PERSEN}% (estimasi biaya)</span>
-          <span>{rupiah(hppDenganTambahan(hppDraf.total))}</span>
+
+        <div className="grid gap-1.5">
+          {baris.map((b, i) => {
+            const bh = bahan.find((x) => x.id === b.bahan_id);
+            const biaya = Math.round(
+              (Number(b.jumlah) || 0) * hargaEfektif(bh?.harga_satuan ?? 0, bh?.yield_persen ?? 100),
+            );
+            return (
+              <div key={i} className="flex items-center gap-1.5">
+                <select
+                  value={b.bahan_id}
+                  onChange={(e) => {
+                    setBaris((l) => l.map((x, k) => (k === i ? { ...x, bahan_id: Number(e.target.value) } : x)));
+                    setKotor(true);
+                  }}
+                  aria-label={`Bahan ${i + 1}`}
+                  className="h-11 w-full min-w-0 rounded-[0.5rem] border border-bersih-200 bg-bersih-0 px-2 text-[0.875rem] sm:h-9 sm:w-auto sm:flex-1 sm:text-[0.75rem]"
+                >
+                  {bahan.map((x) => (
+                    <option
+                      key={x.id}
+                      value={x.id}
+                      disabled={baris.some((lain, indeks) => indeks !== i && lain.bahan_id === x.id)}
+                    >
+                      {x.nama} ({x.satuan} · stok {fmt(x.stok)})
+                    </option>
+                  ))}
+                </select>
+                <input
+                  value={b.jumlah}
+                  onChange={(e) => {
+                    setBaris((l) => l.map((x, k) => (k === i ? { ...x, jumlah: e.target.value } : x)));
+                    setKotor(true);
+                  }}
+                  inputMode="decimal"
+                  placeholder="Takaran"
+                  aria-label={`Takaran ${bh?.nama ?? "bahan"}`}
+                  className="h-11 w-24 flex-1 rounded-[0.5rem] border border-bersih-200 px-2 text-right text-[0.875rem] tabular-nums outline-none sm:h-9 sm:w-20 sm:flex-none sm:text-[0.75rem]"
+                />
+                <span className="w-16 shrink-0 text-right text-[0.75rem] font-semibold tabular-nums text-tinta-700">
+                  {rupiah(biaya)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBaris((l) => l.filter((_, k) => k !== i));
+                    setKotor(true);
+                  }}
+                  aria-label={`Hapus ${bh?.nama ?? "bahan"}`}
+                  className="grid size-11 shrink-0 place-items-center rounded-[0.5rem] text-[1.0625rem] text-tinta-500 hover:bg-bersih-100 sm:size-9 sm:text-[0.875rem]"
+                >
+                  ×
+                </button>
+              </div>
+            );
+          })}
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            const berikutnya = bahan.find((x) => !baris.some((b) => b.bahan_id === x.id));
+            if (!berikutnya) {
+              setPesan("Semua bahan sudah dipakai dalam resep ini.");
+              return;
+            }
+            setBaris((l) => [...l, { bahan_id: berikutnya.id, jumlah: "" }]);
+            setKotor(true);
+            setPesan("");
+          }}
+          className="mt-2 h-11 w-full rounded-[0.5rem] border border-dashed border-bersih-300 text-[0.8125rem] font-bold text-tinta-700 hover:bg-bersih-50 sm:h-9"
+        >
+          + Tambah bahan
+        </button>
       </div>
 
-      {hppDraf.adaKosong && (
-        <p className="mt-1 text-[0.6875rem] leading-snug text-sela-800">
-          Ada bahan yang harganya belum diisi — HPP ini <strong>kurang</strong> dari biaya
-          sebenarnya. Isi harga lewat pembelian.
-        </p>
-      )}
+      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-bersih-200 pt-3">
+        <label>
+          <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
+            Q-Factor (%)
+          </span>
+          <input
+            type="number"
+            min={0}
+            max={100}
+            step="0.1"
+            value={qFactor}
+            onChange={(e) => {
+              setQFactor(e.target.value);
+              setKotor(true);
+            }}
+            className="mt-1 h-11 w-full rounded-[0.5rem] border border-bersih-200 px-2.5 text-right text-[0.875rem] tabular-nums outline-none focus:border-forest-700"
+          />
+        </label>
+        <label>
+          <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
+            Biaya kemasan (Rp)
+          </span>
+          <input
+            value={biayaKemasan}
+            onChange={(e) => {
+              setBiayaKemasan(e.target.value.replace(/\D/g, ""));
+              setKotor(true);
+            }}
+            inputMode="numeric"
+            placeholder="0"
+            className="mt-1 h-11 w-full rounded-[0.5rem] border border-bersih-200 px-2.5 text-right text-[0.875rem] tabular-nums outline-none focus:border-forest-700"
+          />
+        </label>
+      </div>
 
-      {margin !== null && foodCost !== null && (
-        <p className="mt-0.5 text-[0.6875rem] text-tinta-500">
-          Laba kotor {rupiah(menu.harga - hppDraf.total)} · Food Cost {foodCost}% · Gross Margin {margin}%
-        </p>
-      )}
+      {/* Ringkasan HPP + Rekomendasi Harga Jual */}
+      <div className="mt-3 rounded-[0.625rem] border border-bersih-200 bg-bersih-50 p-3">
+        <div className="grid gap-1 text-[0.75rem]">
+          <div className="flex justify-between text-tinta-700">
+            <span>Subtotal bahan siap pakai</span>
+            <span className="tabular-nums">{rupiah(hppDraf.hppBahan)}</span>
+          </div>
+          <div className="flex justify-between text-tinta-700">
+            <span>Q-Factor ({qFactor || 0}%)</span>
+            <span className="tabular-nums">{rupiah(hppDraf.hppQFactor)}</span>
+          </div>
+          <div className="flex justify-between text-tinta-700">
+            <span>Kemasan / porsi</span>
+            <span className="tabular-nums">{rupiah(hppDraf.biayaKemasan)}</span>
+          </div>
+          <div className="flex justify-between border-t border-bersih-200 pt-1.5 text-[0.875rem] font-extrabold text-forest-900">
+            <span>Total HPP / porsi</span>
+            <span className="tabular-nums">{rupiah(hppDraf.total)}</span>
+          </div>
+        </div>
 
-      {pesan && <p className="mt-1.5 text-[0.75rem] leading-snug text-tinta-700">{pesan}</p>}
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-[0.5rem] border border-sela-200 bg-sela-50 px-3 py-2">
+          <div>
+            <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-sela-800">
+              Rekomendasi harga jual ({MARKUP_REKOMENDASI_HARGA}× HPP)
+            </p>
+            <p className="text-[1rem] font-extrabold tabular-nums text-sela-800">
+              {hppDraf.rekomendasi > 0 ? rupiah(hppDraf.rekomendasi) : "Isi takaran & harga bahan"}
+            </p>
+          </div>
+          {hppDraf.rekomendasi > 0 && hargaJualAngka !== hppDraf.rekomendasi && (
+            <button
+              type="button"
+              onClick={() => {
+                setHargaJual(String(hppDraf.rekomendasi));
+                setHargaManual(false);
+                setKotor(true);
+              }}
+              className="h-11 rounded-[0.5rem] border border-sela-700/30 bg-bersih-0 px-3 text-[0.75rem] font-bold text-sela-800 hover:bg-sela-100 sm:h-9"
+            >
+              Pakai rekomendasi
+            </button>
+          )}
+        </div>
 
-      <button
-        type="button"
-        onClick={simpan}
-        disabled={sibuk}
-        className="tombol-utama mt-2 h-11 w-full text-[0.8125rem] disabled:opacity-50"
-      >
-        {sibuk ? "Menyimpan…" : "Simpan resep"}
-      </button>
+        <label className="mt-2.5 block">
+          <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-700">
+            Harga jual (dapat diubah manual)
+          </span>
+          <input
+            value={hargaJual}
+            onChange={(e) => {
+              setHargaManual(true);
+              setHargaJual(e.target.value.replace(/\D/g, ""));
+              setKotor(true);
+            }}
+            inputMode="numeric"
+            placeholder="0"
+            className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-300 bg-bersih-0 px-3 text-[0.9375rem] font-extrabold tabular-nums text-tinta-900 outline-none focus:border-forest-700"
+          />
+        </label>
 
-      {!!resep?.baris.length && (
+        {margin !== null && foodCost !== null && (
+          <p className="mt-1.5 text-[0.75rem] font-semibold tabular-nums text-tinta-700">
+            Laba kotor {rupiah(hargaJualAngka - hppDraf.total)} · Food Cost {foodCost}% · Margin {margin}%
+          </p>
+        )}
+
+        {hppDraf.adaKosong && (
+          <p className="mt-1.5 text-[0.75rem] leading-snug text-sela-800">
+            Ada bahan yang harganya belum diisi — isi harga lewat tab <strong>Catat</strong> (pembelian) agar HPP dan rekomendasi harga akurat.
+          </p>
+        )}
+      </div>
+
+      {pesan && <p role="status" className="mt-2 text-[0.75rem] font-semibold text-tinta-800">{pesan}</p>}
+
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={() => void simpan()}
+          disabled={sibuk}
+          className="tombol-utama h-11 w-full text-[0.8125rem] disabled:opacity-50"
+        >
+          {sibuk ? "Menyimpan…" : "Simpan resep"}
+        </button>
+
+        {resep && onBuatMenuDariResep && (
+          <button
+            type="button"
+            disabled={sibuk || kotor}
+            onClick={() => onBuatMenuDariResep(resep.id)}
+            className="h-11 w-full rounded-[0.625rem] border border-forest-700/30 bg-daun-100 px-3 text-[0.8125rem] font-extrabold text-forest-900 transition hover:bg-daun-100/70 disabled:opacity-45"
+          >
+            {kotor ? "Simpan resep dulu" : "Buat menu dari resep ini"}
+          </button>
+        )}
+      </div>
+
+      {resep && (
         <button
           type="button"
           onClick={() => void hapusResep()}
-          disabled={sibuk || terbitkanSibuk}
-          className="mt-2 h-11 w-full rounded-[0.625rem] border border-sela-200 bg-sela-50 px-3 text-[0.8125rem] font-bold text-sela-800 hover:bg-sela-100 disabled:opacity-50"
+          disabled={sibuk || resep.dipakai_menu.length > 0}
+          className="mt-2 h-11 w-full rounded-[0.625rem] border border-sela-200 bg-sela-50 px-3 text-[0.8125rem] font-bold text-sela-800 hover:bg-sela-100 disabled:opacity-45"
         >
-          {sibuk ? "Menghapus…" : "Hapus seluruh resep"}
-        </button>
-      )}
-
-      {menuDraf && (
-        <button
-          type="button"
-          onClick={async () => {
-            if (!onTerbitkan || terbitkanSibuk) return;
-            setTerbitkanSibuk(true);
-            const berhasil = await onTerbitkan(menu.id);
-            if (!berhasil) setPesan("Resep tersimpan, tetapi menu belum berhasil diterbitkan.");
-            setTerbitkanSibuk(false);
-          }}
-          disabled={
-            terbitkanSibuk || sibuk || kotor || !resep?.baris.length || !onTerbitkan
-          }
-          className="mt-2 h-11 w-full rounded-[0.625rem] bg-forest-900 px-3 text-[0.8125rem] font-extrabold text-cream-50 disabled:opacity-40"
-        >
-          {terbitkanSibuk
-            ? "Menerbitkan…"
-            : kotor
-              ? "Simpan perubahan resep dulu"
-              : "Terbitkan menu"}
+          {resep.dipakai_menu.length > 0
+            ? `Dipakai di ${resep.dipakai_menu.length} menu (tidak bisa dihapus)`
+            : sibuk
+              ? "Menghapus…"
+              : "Hapus resep"}
         </button>
       )}
     </div>

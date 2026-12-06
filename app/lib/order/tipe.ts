@@ -78,6 +78,8 @@ export type Menu = {
   q_factor_persen?: number;
   /** Biaya kemasan per porsi, rupiah. */
   biaya_kemasan?: number;
+  /** ID resep master apabila menu dibuat dari tab Resep. */
+  resep_id?: number | null;
   urutan: number;
   /**
    * Opsi yang bisa dipilih. Kosong berarti menu ini tidak punya pilihan.

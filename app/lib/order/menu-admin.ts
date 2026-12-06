@@ -159,12 +159,44 @@ export async function hapusMenu(id: number): Promise<
   return { ok: true, data: { id } };
 }
 
-/** Tambah menu baru. */
+/** Tambah menu baru (langsung terbit bila memilih resep master via `resep_id`). */
 export async function tambahMenu(
   data: unknown
 ): Promise<{ ok: true; data: unknown } | { ok: false; pesan: string }> {
   const rapi = rapikanMenu(data, true);
   if (!rapi.ok) return rapi;
+
+  const rawResepId = (data as Record<string, unknown>)?.resep_id;
+  if (rawResepId !== undefined && rawResepId !== null && rawResepId !== "") {
+    const resepId = Number(rawResepId);
+    if (!Number.isInteger(resepId) || resepId <= 0) {
+      return { ok: false, pesan: "Resep yang dipilih tidak sah." };
+    }
+    const buat = await db<number>("rpc/buat_menu_dari_resep", {
+      method: "POST",
+      body: {
+        p_resep_id: resepId,
+        p_nama: rapi.data.nama,
+        p_deskripsi: rapi.data.deskripsi ?? "",
+        p_harga: rapi.data.harga,
+        p_kategori_id: rapi.data.kategori_id ?? null,
+        p_foto_url: rapi.data.foto_url ?? null,
+        p_pilihan: rapi.data.pilihan ?? [],
+        p_rekomendasi: rapi.data.rekomendasi ?? false,
+      },
+    });
+    if (!buat.ok) return { ok: false, pesan: buat.pesan };
+    const menuId = Number(buat.data);
+    if (!Number.isInteger(menuId) || menuId <= 0) {
+      return { ok: false, pesan: "Menu gagal dibuat dari resep." };
+    }
+    const ambil = await db<unknown[]>("menu", {
+      q: `select=*&id=eq.${menuId}&limit=1`,
+    });
+    if (!ambil.ok) return { ok: false, pesan: ambil.pesan };
+    return { ok: true, data: ambil.data[0] ?? { id: menuId, ...rapi.data, resep_id: resepId } };
+  }
+
   const res = await db("menu", { method: "POST", prefer: "return=representation", body: rapi.data });
   if (!res.ok) return { ok: false, pesan: res.pesan };
   return { ok: true, data: res.data };

@@ -29,13 +29,16 @@ import {
   catatPembelian,
   daftarBahan,
   daftarPembelian,
+  daftarResepMaster,
   hppHarian,
   hppSemuaMenu,
+  hapusResepMaster,
   hapusResepMenu,
   opname,
   resepMenu,
   riwayatStok,
   simpanResep,
+  simpanResepMaster,
   ubahBahan,
 } from "@/app/lib/order/stok";
 import { awalHariIni } from "@/app/lib/order/riwayat";
@@ -85,6 +88,11 @@ export async function GET(req: Request) {
         const r = await resepMenu(menuId);
         if (!r.ok) return galat(r.pesan);
         return NextResponse.json(r.data);
+      }
+      case "resep_master": {
+        const r = await daftarResepMaster();
+        if (!r.ok) return galat(r.pesan);
+        return NextResponse.json({ resep: r.data });
       }
       case "hpp": {
         const r = await hppSemuaMenu();
@@ -208,6 +216,26 @@ export async function POST(req: Request) {
         const menuId = Number(b.menu_id);
         if (!Number.isInteger(menuId) || menuId <= 0) return salah("menu_id wajib diisi.");
         return jawab(await hapusResepMenu(menuId));
+      }
+      case "simpan_resep_master": {
+        const baris = Array.isArray(b.baris) ? b.baris : [];
+        const r = await simpanResepMaster({
+          resep_id: b.resep_id == null ? null : Number(b.resep_id),
+          nama: String(b.nama ?? ""),
+          baris: baris.map((x) => {
+            const o = x as Record<string, unknown>;
+            return { bahan_id: Number(o.bahan_id), jumlah: Number(o.jumlah) };
+          }),
+          q_factor_persen: b.q_factor_persen === undefined ? 0 : Number(b.q_factor_persen),
+          biaya_kemasan: b.biaya_kemasan === undefined ? 0 : Number(b.biaya_kemasan),
+          harga_jual: b.harga_jual === undefined ? 0 : Number(b.harga_jual),
+        });
+        return jawab(r);
+      }
+      case "hapus_resep_master": {
+        const resepId = Number(b.resep_id);
+        if (!Number.isInteger(resepId) || resepId <= 0) return salah("resep_id wajib diisi.");
+        return jawab(await hapusResepMaster(resepId));
       }
       case "pembelian": {
         const item = Array.isArray(b.item) ? b.item : [];

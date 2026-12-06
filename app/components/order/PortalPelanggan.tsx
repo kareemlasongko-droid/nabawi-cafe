@@ -1572,10 +1572,10 @@ export function PortalPelanggan({
                 {jumlahBarisHabis > 0 && (
                   <div role="alert" className="mb-3 rounded-lg border border-sela-200 bg-sela-50 p-3">
                     <p className="text-sm font-extrabold text-sela-800">
-                      {jumlahBarisHabis} menu di keranjang kehabisan stok
+                      {jumlahBarisHabis} menu di keranjang sedang tidak tersedia
                     </p>
                     <p className="mt-1 text-[0.75rem] leading-relaxed text-sela-800">
-                      Hapus menu bertanda &ldquo;Stok habis&rdquo; untuk melanjutkan. Menu tersebut tidak dihitung dalam total pembayaran.
+                      Hapus menu bertanda &ldquo;Menu habis&rdquo; untuk melanjutkan. Menu tersebut tidak dihitung dalam total pembayaran.
                     </p>
                   </div>
                 )}
@@ -1604,7 +1604,7 @@ export function PortalPelanggan({
                           <p className="text-[0.9375rem] font-bold text-tinta-900">{b.menu.nama}</p>
                           {stokHabis && (
                             <p className="mt-1 inline-flex rounded-full bg-sela-100 px-2 py-0.5 text-[0.75rem] font-extrabold text-sela-800">
-                              Stok habis · hapus menu ini
+                              Menu habis · hapus menu ini
                             </p>
                           )}
                           {b.pilihan.length > 0 && (
