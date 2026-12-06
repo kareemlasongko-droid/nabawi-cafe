@@ -232,17 +232,34 @@ export async function ubahBahan(
     Untuk mengoreksi harga karena salah input, pakai pembelian koreksi.
   */
   if (!Object.keys(patch).length) return { ok: false, pesan: "Tidak ada yang diubah." };
-  if (patch.kategori !== undefined && !KATEGORI_BAHAN_VALID.has(patch.kategori)) {
+  const body: Partial<Pick<Bahan, "nama" | "satuan" | "kategori" | "yield_persen" | "stok_minimum" | "aktif" | "catatan">> = {
+    ...patch,
+  };
+  if (body.nama !== undefined) {
+    body.nama = body.nama.trim();
+    if (!body.nama) return { ok: false, pesan: "Nama bahan wajib diisi." };
+  }
+  if (body.satuan !== undefined) {
+    body.satuan = body.satuan.trim();
+    if (!body.satuan) return { ok: false, pesan: "Satuan bahan wajib diisi." };
+  }
+  if (body.kategori !== undefined && !KATEGORI_BAHAN_VALID.has(body.kategori)) {
     return { ok: false, pesan: "Kategori bahan tidak dikenal." };
   }
-  if (patch.yield_persen !== undefined && (!Number.isFinite(patch.yield_persen) || patch.yield_persen < 1 || patch.yield_persen > 100)) {
+  if (body.yield_persen !== undefined && (!Number.isFinite(body.yield_persen) || body.yield_persen < 1 || body.yield_persen > 100)) {
     return { ok: false, pesan: "Yield harus antara 1 dan 100 persen." };
+  }
+  if (body.stok_minimum !== undefined && (!Number.isFinite(body.stok_minimum) || body.stok_minimum < 0)) {
+    return { ok: false, pesan: "Stok minimum tidak sah." };
+  }
+  if (body.catatan !== undefined) {
+    body.catatan = body.catatan.trim();
   }
   const r = await db<Bahan[]>("bahan", {
     method: "PATCH",
     prefer: "return=representation",
     q: `id=eq.${id}&select=*`,
-    body: patch,
+    body,
   });
   if (!r.ok) return { ok: false, pesan: r.pesan };
   if (!r.data[0]) return { ok: false, pesan: "Bahan tidak ditemukan." };

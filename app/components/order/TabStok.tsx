@@ -227,6 +227,7 @@ function BagianBahan() {
   const [cari, setCari] = useState("");
   const [kategoriSaring, setKategoriSaring] = useState<string>("semua");
   const [kategoriSibuk, setKategoriSibuk] = useState<number | null>(null);
+  const [editId, setEditId] = useState<number | null>(null);
 
   const muat = useCallback(async () => {
     setPesan("");
@@ -463,48 +464,74 @@ function BagianBahan() {
         <section className="overflow-hidden rounded-[0.875rem] border border-bersih-200 bg-bersih-0">
           <ul className="divide-y divide-bersih-200">
             {bahanTersaring.map((b) => (
-              <li key={b.id} className="flex items-center gap-2 px-3 py-2">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline gap-2">
-                    <p className="truncate text-[0.8125rem] font-bold text-tinta-900">{b.nama}</p>
-                    <span
-                      className={[
-                        "shrink-0 rounded px-1.5 py-0.5 text-[0.6875rem] font-extrabold uppercase",
-                        !b.aktif
-                          ? "bg-bersih-200 text-tinta-700"
-                          : b.status === "habis"
-                            ? "bg-sela-700 text-white"
-                            : b.status === "kritis"
-                              ? "bg-sela-100 text-sela-800"
-                              : b.status === "belum_dicatat"
-                                ? "bg-bersih-200 text-tinta-700"
-                                : "bg-daun-100 text-forest-700",
-                      ].join(" ")}
-                    >
-                      {!b.aktif ? "nonaktif" : b.status === "belum_dicatat" ? "belum dicatat" : b.status}
-                    </span>
+              <li key={b.id} className="px-3 py-2">
+                <div className="flex items-center gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline gap-2">
+                      <p className="truncate text-[0.8125rem] font-bold text-tinta-900">{b.nama}</p>
+                      <span
+                        className={[
+                          "shrink-0 rounded px-1.5 py-0.5 text-[0.6875rem] font-extrabold uppercase",
+                          !b.aktif
+                            ? "bg-bersih-200 text-tinta-700"
+                            : b.status === "habis"
+                              ? "bg-sela-700 text-white"
+                              : b.status === "kritis"
+                                ? "bg-sela-100 text-sela-800"
+                                : b.status === "belum_dicatat"
+                                  ? "bg-bersih-200 text-tinta-700"
+                                  : "bg-daun-100 text-forest-700",
+                        ].join(" ")}
+                      >
+                        {!b.aktif ? "nonaktif" : b.status === "belum_dicatat" ? "belum dicatat" : b.status}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[0.75rem] text-tinta-500">
+                      Stok {fmt(b.stok)} {b.satuan} · beli {rupiah(b.harga_satuan)}/{b.satuan} · min {fmt(b.stok_minimum)}
+                    </p>
+                    <p className="mt-0.5 text-[0.6875rem] text-tinta-500">
+                      Efektif {rupiah(hargaEfektif(b.harga_satuan, b.yield_persen))}/{b.satuan} siap pakai
+                    </p>
+                    {b.catatan && (
+                      <p className="mt-0.5 text-[0.6875rem] text-tinta-500">Catatan: {b.catatan}</p>
+                    )}
+                    <label className="mt-1 inline-flex items-center gap-1.5 text-[0.6875rem] text-tinta-500">
+                      Kategori
+                      <select
+                        aria-label={`Kategori ${b.nama}`}
+                        value={b.kategori || "Lainnya"}
+                        disabled={kategoriSibuk === b.id}
+                        onChange={(e) => ubahKategori(b, e.target.value)}
+                        className="h-9 rounded border border-bersih-200 bg-white pl-2.5 pr-9 text-[0.75rem] text-tinta-800 disabled:opacity-60"
+                      >
+                        {KATEGORI_BAHAN.map((pilihan) => <option key={pilihan} value={pilihan}>{pilihan}</option>)}
+                      </select>
+                    </label>
+                    <YieldKecil bahan={b} onSelesai={muat} />
                   </div>
-                  <p className="mt-0.5 text-[0.75rem] text-tinta-500">
-                    Stok {fmt(b.stok)} {b.satuan} · beli {rupiah(b.harga_satuan)}/{b.satuan} · min {fmt(b.stok_minimum)}
-                  </p>
-                  <p className="mt-0.5 text-[0.6875rem] text-tinta-500">
-                    Efektif {rupiah(hargaEfektif(b.harga_satuan, b.yield_persen))}/{b.satuan} siap pakai
-                  </p>
-                  <label className="mt-1 inline-flex items-center gap-1.5 text-[0.6875rem] text-tinta-500">
-                    Kategori
-                    <select
-                      aria-label={`Kategori ${b.nama}`}
-                      value={b.kategori || "Lainnya"}
-                      disabled={kategoriSibuk === b.id}
-                      onChange={(e) => ubahKategori(b, e.target.value)}
-                      className="h-9 rounded border border-bersih-200 bg-white pl-2.5 pr-9 text-[0.75rem] text-tinta-800 disabled:opacity-60"
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setEditId((cur) => (cur === b.id ? null : b.id))}
+                      aria-expanded={editId === b.id}
+                      className="h-9 rounded-[0.5rem] border border-bersih-200 px-3 text-[0.75rem] font-bold text-tinta-700 transition hover:bg-bersih-100"
                     >
-                      {KATEGORI_BAHAN.map((pilihan) => <option key={pilihan} value={pilihan}>{pilihan}</option>)}
-                    </select>
-                  </label>
-                  <YieldKecil bahan={b} onSelesai={muat} />
+                      {editId === b.id ? "Tutup" : "Edit"}
+                    </button>
+                    <OpnameKecil bahan={b} onSelesai={muat} onSibuk={setSibuk} sibuk={sibuk} />
+                  </div>
                 </div>
-                <OpnameKecil bahan={b} onSelesai={muat} onSibuk={setSibuk} sibuk={sibuk} />
+                {editId === b.id && (
+                  <FormEditBahan
+                    bahan={b}
+                    onTutup={() => setEditId(null)}
+                    onSelesai={() => {
+                      setEditId(null);
+                      muat();
+                    }}
+                    onPesan={setPesan}
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -597,6 +624,115 @@ function FormBahan({
       >
         {sibuk ? "Menyimpan…" : "Simpan bahan"}
       </button>
+    </div>
+  );
+}
+
+function FormEditBahan({
+  bahan,
+  onTutup,
+  onSelesai,
+  onPesan,
+}: {
+  bahan: Bahan;
+  onTutup: () => void;
+  onSelesai: () => void;
+  onPesan: (p: string) => void;
+}) {
+  const [nama, setNama] = useState(bahan.nama);
+  const [satuan, setSatuan] = useState(bahan.satuan);
+  const [kategori, setKategori] = useState(bahan.kategori || "Lainnya");
+  const [yieldPersen, setYieldPersen] = useState(String(bahan.yield_persen ?? 100));
+  const [minimum, setMinimum] = useState(String(bahan.stok_minimum ?? 0));
+  const [catatan, setCatatan] = useState(bahan.catatan ?? "");
+  const [sibuk, setSibuk] = useState(false);
+
+  const simpan = async () => {
+    if (sibuk) return;
+    if (!nama.trim() || !satuan.trim()) {
+      onPesan("Nama dan satuan bahan wajib diisi.");
+      return;
+    }
+    const y = Number(yieldPersen);
+    if (!Number.isFinite(y) || y < 1 || y > 100) {
+      onPesan("Yield harus 1–100%.");
+      return;
+    }
+    const min = Number(minimum);
+    if (!Number.isFinite(min) || min < 0) {
+      onPesan("Stok minimum harus angka 0 atau lebih.");
+      return;
+    }
+    setSibuk(true);
+    try {
+      const res = await fetch("/api/order/stok", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          aksi: "ubah_bahan",
+          id: bahan.id,
+          nama: nama.trim(),
+          satuan: satuan.trim(),
+          kategori,
+          yield_persen: y,
+          stok_minimum: min,
+          catatan: catatan.trim(),
+        }),
+      });
+      const j = await res.json();
+      if (!res.ok) {
+        onPesan(j.pesan ?? "Bahan gagal diperbarui.");
+        return;
+      }
+      onPesan(`Bahan ${nama.trim()} diperbarui.`);
+      onSelesai();
+    } catch {
+      onPesan("Koneksi terputus.");
+    } finally {
+      setSibuk(false);
+    }
+  };
+
+  return (
+    <div className="mt-2.5 rounded-[0.75rem] border border-bersih-200 bg-bersih-50 p-3">
+      <div className="grid grid-cols-2 gap-2">
+        <Isian label="Nama bahan" nilai={nama} ubah={setNama} tempat="Cabai merah" lebar />
+        <Isian label="Satuan" nilai={satuan} ubah={setSatuan} tempat="gram / ml / pcs" />
+        <label className="grid min-w-0 gap-1 text-[0.6875rem] font-semibold text-tinta-700">
+          Kategori
+          <select
+            value={kategori}
+            onChange={(e) => setKategori(e.target.value)}
+            className="h-10 min-w-0 rounded-[0.625rem] border border-bersih-200 bg-bersih-0 pl-2.5 pr-9 text-[0.8125rem] font-normal outline-none focus:border-forest-500"
+          >
+            {KATEGORI_BAHAN.map((pilihan) => (
+              <option key={pilihan} value={pilihan}>
+                {pilihan}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Isian label="Yield siap pakai (%)" nilai={yieldPersen} ubah={setYieldPersen} tempat="100" angka />
+        <Isian label="Stok minimum" nilai={minimum} ubah={setMinimum} tempat="500" angka />
+        <Isian label="Catatan (opsional)" nilai={catatan} ubah={setCatatan} tempat="Catatan bahan" lebar />
+      </div>
+      <div className="mt-2.5 flex gap-2">
+        <button
+          type="button"
+          onClick={simpan}
+          disabled={sibuk}
+          className="tombol-utama h-10 flex-1 text-[0.8125rem] disabled:opacity-50"
+        >
+          {sibuk ? "Menyimpan…" : "Simpan perubahan"}
+        </button>
+        <button
+          type="button"
+          onClick={onTutup}
+          className="h-10 rounded-[0.625rem] border border-bersih-200 bg-bersih-0 px-3 text-[0.8125rem] text-tinta-700"
+        >
+          Batal
+        </button>
+      </div>
     </div>
   );
 }
