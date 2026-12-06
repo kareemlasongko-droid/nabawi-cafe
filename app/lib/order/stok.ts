@@ -892,8 +892,59 @@ export async function saldoPerBahan(ids?: number[]): Promise<Hasil<Map<number, n
   return { ok: true, data: peta };
 }
 
-export async function daftarPembelian(batas = 30): Promise<Hasil<Pembelian[]>> {
-  return db<Pembelian[]>("pembelian", { q: `select=*&order=dibeli_at.desc&limit=${batas}` });
+export type PembelianDenganItem = Pembelian & {
+  item: Array<{
+    id: number;
+    bahan_id: number;
+    bahan: string;
+    satuan: string;
+    jumlah: number;
+    harga_satuan: number;
+  }>;
+};
+
+export async function daftarPembelian(batas = 100): Promise<Hasil<PembelianDenganItem[]>> {
+  const dok = await db<Pembelian[]>("pembelian", {
+    q: `select=*&order=dibeli_at.desc&limit=${batas}`,
+  });
+  if (!dok.ok) return { ok: false, pesan: dok.pesan };
+  if (dok.data.length === 0) return { ok: true, data: [] };
+
+  const ids = dok.data.map((p) => p.id).join(",");
+  const [it, bh] = await Promise.all([
+    db<PembelianItem[]>("pembelian_item", {
+      q: `select=*&pembelian_id=in.(${ids})&order=id.asc`,
+    }),
+    db<Pick<Bahan, "id" | "nama" | "satuan">[]>("bahan", {
+      q: "select=id,nama,satuan",
+    }),
+  ]);
+  if (!it.ok) return { ok: false, pesan: it.pesan };
+  if (!bh.ok) return { ok: false, pesan: bh.pesan };
+
+  const petaBahan = new Map(bh.data.map((b) => [b.id, b]));
+  const perNota = new Map<number, PembelianDenganItem["item"]>();
+  for (const row of it.data) {
+    const info = petaBahan.get(row.bahan_id);
+    const list = perNota.get(row.pembelian_id) ?? [];
+    list.push({
+      id: row.id,
+      bahan_id: row.bahan_id,
+      bahan: info?.nama ?? `Bahan #${row.bahan_id}`,
+      satuan: info?.satuan ?? "",
+      jumlah: Number(row.jumlah),
+      harga_satuan: Number(row.harga_satuan),
+    });
+    perNota.set(row.pembelian_id, list);
+  }
+
+  return {
+    ok: true,
+    data: dok.data.map((p) => ({
+      ...p,
+      item: perNota.get(p.id) ?? [],
+    })),
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────────

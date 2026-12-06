@@ -112,7 +112,27 @@ type Gerakan = {
   dibuat_at: string;
 };
 
-type Bagian = "bahan" | "resep" | "catat" | "hpp";
+type PembelianLaporan = {
+  id: number;
+  nomor: string;
+  supplier: string;
+  no_nota: string;
+  total: number;
+  dibayar: boolean;
+  catatan: string;
+  oleh: string;
+  dibeli_at: string;
+  item: Array<{
+    id: number;
+    bahan_id: number;
+    bahan: string;
+    satuan: string;
+    jumlah: number;
+    harga_satuan: number;
+  }>;
+};
+
+type Bagian = "bahan" | "resep" | "catat" | "belanja" | "hpp";
 
 const KATEGORI_BAHAN = [
   "Daging & protein",
@@ -160,6 +180,7 @@ export function TabStok({
             ["bahan", "Bahan"],
             ["resep", "Resep"],
             ["catat", "Catat"],
+            ["belanja", "Belanja"],
             ["hpp", "HPP"],
           ] as [Bagian, string][]
         ).map(([k, label]) => (
@@ -188,6 +209,7 @@ export function TabStok({
         />
       )}
       {bagian === "catat" && <BagianCatat />}
+      {bagian === "belanja" && <BagianBelanja />}
       {bagian === "hpp" && <BagianHpp />}
     </div>
   );
@@ -1578,6 +1600,11 @@ function BagianCatat() {
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-[4.5rem] text-[0.6875rem] text-tinta-500">
                   {waktu.tampilan && <span className="tabular-nums">{waktu.tampilan}</span>}
+                  {Number(g.nilai) > 0 && (
+                    <span className="font-semibold tabular-nums text-tinta-700">
+                      · {rupiah(Number(g.nilai))}
+                    </span>
+                  )}
                   {g.oleh && <span>· oleh {g.oleh}</span>}
                   {g.catatan && <span className="text-tinta-700">· {g.catatan}</span>}
                 </div>
@@ -1849,6 +1876,280 @@ function FormBuang({ bahan, onSelesai }: { bahan: Bahan[]; onSelesai: () => void
         </button>
       </div>
       {pesan && <p className="mt-1 text-[0.6875rem] text-tinta-700">{pesan}</p>}
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Belanja: laporan uang pengeluaran belanja stok/bahan
+// ─────────────────────────────────────────────────────────────────────
+
+function BagianBelanja() {
+  const [daftar, setDaftar] = useState<PembelianLaporan[] | null>(null);
+  const [pesan, setPesan] = useState("");
+  const [periode, setPeriode] = useState<"semua" | "hari" | "7hari" | "30hari">("semua");
+  const [cari, setCari] = useState("");
+  const [filterOleh, setFilterOleh] = useState("semua");
+  const [filterTanggal, setFilterTanggal] = useState("");
+
+  const muat = useCallback(async () => {
+    try {
+      const res = await fetch("/api/order/stok?lihat=pembelian&batas=200", { cache: "no-store" });
+      const j = await res.json();
+      if (!res.ok) {
+        setPesan(j.pesan ?? "Laporan pengeluaran belanja gagal dibaca.");
+        return;
+      }
+      setDaftar(j.pembelian ?? []);
+    } catch {
+      setPesan("Koneksi terputus.");
+    }
+  }, []);
+
+  useEffect(() => {
+    muat();
+  }, [muat]);
+
+  const daftarStaff = useMemo(() => {
+    const unik = new Set<string>();
+    for (const p of daftar ?? []) {
+      const nama = (p.oleh || "").trim();
+      if (nama) unik.add(nama);
+    }
+    return [...unik].sort((a, b) => a.localeCompare(b, "id"));
+  }, [daftar]);
+
+  const pembelianTersaring = useMemo(() => {
+    const list = daftar ?? [];
+    const q = cari.trim().toLowerCase();
+    const hariIniKey = formatWaktuStok(new Date().toISOString()).tanggalKey;
+    const batasMs =
+      periode === "7hari"
+        ? Date.now() - 7 * 86400_000
+        : periode === "30hari"
+          ? Date.now() - 30 * 86400_000
+          : null;
+
+    return list.filter((p) => {
+      const waktu = formatWaktuStok(p.dibeli_at);
+      if (filterTanggal) {
+        if (waktu.tanggalKey !== filterTanggal) return false;
+      } else if (periode === "hari") {
+        if (waktu.tanggalKey !== hariIniKey) return false;
+      } else if (batasMs !== null) {
+        const ms = new Date(p.dibeli_at).getTime();
+        if (!Number.isFinite(ms) || ms < batasMs) return false;
+      }
+      if (filterOleh !== "semua" && (p.oleh || "").trim() !== filterOleh) return false;
+      if (q) {
+        const cocokItem = (p.item ?? []).some((it) => it.bahan.toLowerCase().includes(q));
+        const cocok =
+          p.supplier.toLowerCase().includes(q) ||
+          p.nomor.toLowerCase().includes(q) ||
+          (p.no_nota || "").toLowerCase().includes(q) ||
+          (p.oleh || "").toLowerCase().includes(q) ||
+          (p.catatan || "").toLowerCase().includes(q) ||
+          cocokItem;
+        if (!cocok) return false;
+      }
+      return true;
+    });
+  }, [daftar, periode, cari, filterOleh, filterTanggal]);
+
+  const totalPengeluaran = useMemo(
+    () => pembelianTersaring.reduce((sum, p) => sum + (Number(p.total) || 0), 0),
+    [pembelianTersaring],
+  );
+  const rataPerNota =
+    pembelianTersaring.length > 0 ? Math.round(totalPengeluaran / pembelianTersaring.length) : 0;
+
+  const adaFilter =
+    periode !== "semua" || cari.trim() !== "" || filterOleh !== "semua" || filterTanggal !== "";
+
+  return (
+    <div className="grid gap-3">
+      {pesan && <KotakPesan pesan={pesan} />}
+
+      {daftar === null ? (
+        <div className="rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-4 text-center text-[0.8125rem] text-tinta-500">
+          Memuat laporan pengeluaran belanja…
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-3">
+              <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
+                Total pengeluaran belanja
+              </p>
+              <p className="mt-1 text-[1.25rem] font-extrabold tabular-nums text-sela-800">
+                {rupiah(totalPengeluaran)}
+              </p>
+            </div>
+            <div className="rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-3">
+              <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
+                Jumlah nota pembelian
+              </p>
+              <p className="mt-1 text-[1.25rem] font-extrabold tabular-nums text-tinta-900">
+                {pembelianTersaring.length} nota
+              </p>
+            </div>
+            <div className="rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-3">
+              <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
+                Rata-rata per nota
+              </p>
+              <p className="mt-1 text-[1.25rem] font-extrabold tabular-nums text-tinta-900">
+                {rupiah(rataPerNota)}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid gap-2 rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-2.5">
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  ["semua", "Semua"],
+                  ["hari", "Hari ini"],
+                  ["7hari", "7 hari"],
+                  ["30hari", "30 hari"],
+                ] as const
+              ).map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => {
+                    setPeriode(k);
+                    setFilterTanggal("");
+                  }}
+                  aria-pressed={!filterTanggal && periode === k}
+                  className={[
+                    "h-9 rounded-[0.5rem] px-3 text-[0.75rem] font-bold transition",
+                    !filterTanggal && periode === k
+                      ? "bg-forest-900 text-cream-50"
+                      : "border border-bersih-200 text-tinta-700 hover:bg-bersih-100",
+                  ].join(" ")}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <label className="relative block">
+              <IkonCari className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-tinta-500" />
+              <span className="sr-only">Cari belanja stok</span>
+              <input
+                value={cari}
+                onChange={(e) => setCari(e.target.value)}
+                type="search"
+                inputMode="search"
+                placeholder="Cari supplier, no. nota, bahan, atau staff…"
+                aria-label="Cari supplier, no. nota, bahan, atau staff"
+                className="h-10 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-50 pl-10 pr-3 text-[0.8125rem] text-tinta-900 outline-none placeholder:text-tinta-500 focus:border-tinta-700"
+              />
+            </label>
+
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              <select
+                aria-label="Filter staff pembelanjaan"
+                value={filterOleh}
+                onChange={(e) => setFilterOleh(e.target.value)}
+                className="h-10 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-0 pl-2.5 pr-9 text-[0.8125rem] text-tinta-800 outline-none focus:border-forest-500"
+              >
+                <option value="semua">Semua staff</option>
+                {daftarStaff.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+
+              <input
+                type="date"
+                aria-label="Filter tanggal belanja"
+                value={filterTanggal}
+                onChange={(e) => setFilterTanggal(e.target.value)}
+                className="h-10 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-0 px-2.5 text-[0.8125rem] text-tinta-800 outline-none focus:border-forest-500"
+              />
+            </div>
+
+            {adaFilter && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPeriode("semua");
+                    setCari("");
+                    setFilterOleh("semua");
+                    setFilterTanggal("");
+                  }}
+                  className="text-[0.75rem] font-bold text-sela-800 hover:underline"
+                >
+                  Reset filter
+                </button>
+              </div>
+            )}
+          </div>
+
+          {pembelianTersaring.length === 0 ? (
+            <KotakKosong
+              judul={daftar.length === 0 ? "Belum ada belanja stok" : "Tidak ada nota yang cocok"}
+              isi={
+                daftar.length === 0
+                  ? "Catat pembelian dari supplier di tab Catat untuk melihat laporan pengeluaran belanja."
+                  : "Ubah kata kunci, staff, atau rentang tanggal filter."
+              }
+            />
+          ) : (
+            <ul className="grid gap-2">
+              {pembelianTersaring.map((p) => {
+                const waktu = formatWaktuStok(p.dibeli_at);
+                return (
+                  <li
+                    key={p.id}
+                    className="rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-[0.875rem] font-extrabold text-tinta-900">
+                          {p.supplier}
+                        </p>
+                        <p className="mt-0.5 text-[0.6875rem] text-tinta-500">
+                          <span className="font-semibold text-tinta-700">{p.nomor}</span>
+                          {p.no_nota && <span> · Nota {p.no_nota}</span>}
+                          {waktu.tampilan && <span> · {waktu.tampilan}</span>}
+                          {p.oleh && <span> · oleh {p.oleh}</span>}
+                        </p>
+                      </div>
+                      <p className="shrink-0 text-[0.9375rem] font-extrabold tabular-nums text-sela-800">
+                        {rupiah(Number(p.total) || 0)}
+                      </p>
+                    </div>
+
+                    {p.item && p.item.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {p.item.map((it) => (
+                          <span
+                            key={it.id}
+                            className="inline-flex items-center gap-1 rounded-[0.5rem] bg-bersih-50 px-2 py-1 text-[0.6875rem] text-tinta-800"
+                          >
+                            <span className="font-semibold">{it.bahan}</span>
+                            <span className="tabular-nums text-tinta-500">
+                              {fmt(it.jumlah)} {it.satuan} · {rupiah(it.harga_satuan)}/{it.satuan}
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {p.catatan && (
+                      <p className="mt-1.5 text-[0.6875rem] text-tinta-500">{p.catatan}</p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      )}
     </div>
   );
 }
