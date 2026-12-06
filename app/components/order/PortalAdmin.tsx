@@ -673,7 +673,7 @@ export function PortalAdmin({
           */}
           <div className="mb-3 rounded-[0.875rem] bg-bersih-0 p-2.5 shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)]">
             <div className="relative">
-              <IkonCari className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-tinta-500" />
+              <IkonCari className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-tinta-500" />
               <input
                 value={cari}
                 onChange={(e) => {
@@ -685,14 +685,14 @@ export function PortalAdmin({
                 enterKeyHint="search"
                 placeholder="Cari menu atau kategori…"
                 aria-label="Cari menu atau kategori"
-                className="h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 pl-9 pr-10 text-[0.9375rem] text-tinta-900 outline-none placeholder:text-tinta-500 focus:border-tinta-700 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
+                className="h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 pl-10 pr-11 text-[0.9375rem] text-tinta-900 outline-none placeholder:text-tinta-500 focus:border-tinta-700 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
               />
               {cari && (
                 <button
                   type="button"
                   onClick={() => setCari("")}
                   aria-label="Hapus kata pencarian"
-                  className="absolute right-0.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full text-tinta-500 transition active:bg-bersih-100"
+                  className="absolute right-1.5 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full text-tinta-500 transition active:bg-bersih-100"
                 >
                   <IkonCariHapus className="size-4" />
                 </button>
@@ -1474,7 +1474,7 @@ function DialogMenu({
                       setHarga(String(rBaru.harga_jual > 0 ? rBaru.harga_jual : rBaru.harga_rekomendasi));
                     }
                   }}
-                  className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-300 bg-bersih-0 px-2.5 text-[0.875rem] font-bold text-tinta-900 outline-none focus:border-forest-700"
+                  className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-300 bg-bersih-0 pl-3 pr-9 text-[0.875rem] font-bold text-tinta-900 outline-none focus:border-forest-700"
                 >
                   {resepList.map((r) => (
                     <option key={r.id} value={r.id}>
@@ -1567,7 +1567,7 @@ function DialogMenu({
             <select
               value={kategoriId}
               onChange={(e) => setKategoriId(e.target.value)}
-              className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-100 px-2 text-[0.9375rem] text-tinta-900 outline-none focus:border-forest-700"
+              className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-100 pl-3 pr-9 text-[0.9375rem] text-tinta-900 outline-none focus:border-forest-700"
             >
               {kategori.map((k) => (
                 <option key={k.id} value={k.id}>
@@ -1629,7 +1629,7 @@ function DialogMenu({
                     className="h-11 min-w-0 flex-1 rounded-[0.5rem] border border-bersih-200 bg-bersih-0 px-2.5 text-[0.9375rem] sm:h-10 text-tinta-900 outline-none placeholder:text-tinta-500 focus:border-tinta-700"
                   />
                   <div className="relative w-[6.5rem] shrink-0">
-                    <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[0.6875rem] text-tinta-500">
+                    <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[0.6875rem] text-tinta-500">
                       +Rp
                     </span>
                     <input
@@ -1644,7 +1644,7 @@ function DialogMenu({
                       inputMode="numeric"
                       placeholder="0"
                       aria-label={`Tambahan harga pilihan ${i + 1}`}
-                      className="h-11 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-0 pl-8 pr-2 text-right text-[0.9375rem] sm:h-10 font-bold tabular-nums text-tinta-900 outline-none placeholder:text-tinta-500 focus:border-tinta-700"
+                      className="h-11 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-0 pl-9 pr-2.5 text-right text-[0.9375rem] sm:h-10 font-bold tabular-nums text-tinta-900 outline-none placeholder:text-tinta-500 focus:border-tinta-700"
                     />
                   </div>
                   <button

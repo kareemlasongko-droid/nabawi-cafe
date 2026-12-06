@@ -73,7 +73,7 @@ export function LoginStaf({ tujuan }: { tujuan: string }) {
                 type="button"
                 onClick={() => setTampilSandi((v) => !v)}
                 aria-pressed={tampilSandi}
-                className="absolute right-1 inline-flex h-10 items-center rounded-lg px-2.5 text-xs font-bold text-tinta-700 transition hover:bg-bersih-200/70"
+                className="absolute right-1.5 inline-flex h-9 items-center rounded-lg px-2.5 text-xs font-bold text-tinta-700 transition hover:bg-bersih-200/70"
               >
                 {tampilSandi ? "Sembunyikan" : "Tampilkan"}
               </button>

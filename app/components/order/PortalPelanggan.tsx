@@ -1119,7 +1119,7 @@ export function PortalPelanggan({
                     type="button"
                     onClick={() => setCari("")}
                     aria-label="Hapus pencarian"
-                    className="-mr-1.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-tinta-700 transition hover:text-tinta-900"
+                    className="-mr-1 inline-flex size-9 shrink-0 items-center justify-center rounded-full text-tinta-700 transition hover:text-tinta-900"
                   >
                     <span className="inline-flex size-6 items-center justify-center rounded-full bg-bersih-200">
                       <IkonSilang className="size-3.5" />

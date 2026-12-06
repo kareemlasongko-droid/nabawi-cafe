@@ -230,6 +230,18 @@
   [data-tema="gelap"] :focus-visible {
     outline-color: var(--color-cream-100);
   }
+
+  /* Dropdown <select>: sembunyikan panah bawaan OS yang menempel di tepi kanan
+     dan ganti dengan chevron konsisten berjarak 12px dari tepi kanan box. */
+  select:not([multiple]) {
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a443f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1rem 1rem;
+    padding-right: 2.25rem;
+  }
 }
 
 /* Kartu putih dengan bayangan lembut + "ekor" mengarah ke ilustrasi.

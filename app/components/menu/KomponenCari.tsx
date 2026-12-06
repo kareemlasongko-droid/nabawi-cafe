@@ -154,7 +154,7 @@ export function KomponenCari({
               refInput.current?.focus();
             }}
             aria-label="Hapus pencarian"
-            className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-tinta-500 active:bg-bersih-100"
+            className="-mr-1 grid size-9 shrink-0 place-items-center rounded-full text-tinta-500 active:bg-bersih-100"
           >
             <IkonHapus />
           </button>

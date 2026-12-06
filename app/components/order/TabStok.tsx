@@ -26,6 +26,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { rupiah, type KategoriMenu } from "@/app/lib/order/tipe";
+import { IkonCari } from "./Ikon";
 import {
   hargaEfektif,
   rincianHppMenu,
@@ -305,7 +306,7 @@ function BagianBahan() {
       {bahan && bahan.length > 0 && (
         <section className="w-full min-w-0 rounded-[0.875rem] bg-bersih-0 p-2.5 shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)]">
           <label className="relative block">
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-tinta-500" aria-hidden="true">⌕</span>
+            <IkonCari className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-tinta-500" />
             <span className="sr-only">Cari bahan</span>
             <input
               value={cari}
@@ -315,7 +316,7 @@ function BagianBahan() {
               enterKeyHint="search"
               placeholder="Cari bahan atau kategori…"
               aria-label="Cari bahan atau kategori"
-              className="h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 pl-9 pr-3 text-[0.9375rem] text-tinta-900 outline-none placeholder:text-tinta-500 focus:border-tinta-700"
+              className="h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 pl-10 pr-3 text-[0.9375rem] text-tinta-900 outline-none placeholder:text-tinta-500 focus:border-tinta-700"
             />
           </label>
 
@@ -474,7 +475,7 @@ function BagianBahan() {
                       value={b.kategori || "Lainnya"}
                       disabled={kategoriSibuk === b.id}
                       onChange={(e) => ubahKategori(b, e.target.value)}
-                      className="h-9 rounded border border-bersih-200 bg-white px-2 text-[0.75rem] text-tinta-800 disabled:opacity-60"
+                      className="h-9 rounded border border-bersih-200 bg-white pl-2.5 pr-9 text-[0.75rem] text-tinta-800 disabled:opacity-60"
                     >
                       {KATEGORI_BAHAN.map((pilihan) => <option key={pilihan} value={pilihan}>{pilihan}</option>)}
                     </select>
@@ -553,7 +554,7 @@ function FormBahan({
           <select
             value={kategori}
             onChange={(e) => setKategori(e.target.value)}
-            className="h-10 min-w-0 rounded-[0.625rem] border border-bersih-200 bg-bersih-0 px-2 text-[0.8125rem] font-normal outline-none focus:border-forest-500"
+            className="h-10 min-w-0 rounded-[0.625rem] border border-bersih-200 bg-bersih-0 pl-2.5 pr-9 text-[0.8125rem] font-normal outline-none focus:border-forest-500"
           >
             {KATEGORI_BAHAN.map((pilihan) => <option key={pilihan} value={pilihan}>{pilihan}</option>)}
           </select>
@@ -859,7 +860,7 @@ function BagianResep({
 
           <section className="rounded-[0.875rem] bg-bersih-0 p-2.5 shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)]">
             <label className="relative block">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-tinta-500" aria-hidden="true">⌕</span>
+              <IkonCari className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-tinta-500" />
               <span className="sr-only">Cari resep atau menu</span>
               <input
                 value={cari}
@@ -868,7 +869,7 @@ function BagianResep({
                 inputMode="search"
                 placeholder="Cari nama resep atau menu terkait…"
                 aria-label="Cari resep atau menu"
-                className="h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 pl-9 pr-3 text-[0.9375rem] text-tinta-900 outline-none placeholder:text-tinta-500 focus:border-tinta-700"
+                className="h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 pl-10 pr-3 text-[0.9375rem] text-tinta-900 outline-none placeholder:text-tinta-500 focus:border-tinta-700"
               />
             </label>
             <p aria-live="polite" className="mt-2 text-right text-[0.6875rem] tabular-nums text-tinta-500">
@@ -1181,7 +1182,7 @@ function FormResepMaster({
                     setKotor(true);
                   }}
                   aria-label={`Bahan ${i + 1}`}
-                  className="h-11 w-full min-w-0 rounded-[0.5rem] border border-bersih-200 bg-bersih-0 px-2 text-[0.875rem] sm:h-9 sm:w-auto sm:flex-1 sm:text-[0.75rem]"
+                  className="h-11 w-full min-w-0 rounded-[0.5rem] border border-bersih-200 bg-bersih-0 pl-2.5 pr-9 text-[0.875rem] sm:h-9 sm:w-auto sm:flex-1 sm:text-[0.75rem]"
                 >
                   {bahan.map((x) => (
                     <option
@@ -1569,7 +1570,7 @@ function FormPembelian({ bahan, onSelesai }: { bahan: Bahan[]; onSelesai: () => 
               onChange={(e) =>
                 setBaris((l) => l.map((x, k) => (k === i ? { ...x, bahan_id: Number(e.target.value) } : x)))
               }
-              className="h-11 w-full min-w-0 rounded-[0.5rem] border border-bersih-200 px-2 text-[0.875rem] sm:h-8 sm:w-auto sm:flex-1 sm:px-1.5 sm:text-[0.75rem]"
+              className="h-11 w-full min-w-0 rounded-[0.5rem] border border-bersih-200 bg-bersih-0 pl-2.5 pr-9 text-[0.875rem] sm:h-8 sm:w-auto sm:flex-1 sm:pl-2 sm:pr-8 sm:text-[0.75rem]"
             >
               {bahan.map((x) => (
                 <option key={x.id} value={x.id}>

@@ -359,7 +359,7 @@ export function PortalDapur({ layarAwal = "antrean" }: { layarAwal?: LayarDapur 
                 type="button"
                 onClick={() => setCariMenu("")}
                 aria-label="Hapus pencarian"
-                className="-mr-1.5 grid size-11 shrink-0 place-items-center rounded text-gelap-samar hover:bg-cream-50/10 hover:text-cream-50"
+                className="-mr-1 grid size-9 shrink-0 place-items-center rounded text-gelap-samar hover:bg-cream-50/10 hover:text-cream-50"
               >
                 <IkonSilang className="size-4" />
               </button>

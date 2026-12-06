@@ -1674,7 +1674,7 @@ export function PortalKasir() {
               </div>
             </aside>
             <div className="min-w-0">
-          <label className="mb-2 flex h-11 items-center gap-2 rounded-[0.5rem] border border-bersih-200 bg-bersih-0 px-2.5">
+          <label className="mb-2 flex h-11 items-center gap-2 rounded-[0.5rem] border border-bersih-200 bg-bersih-0 px-3">
             <IkonCari className="size-4 shrink-0 text-tinta-500" />
             <input
               value={cariMenu}
@@ -1688,7 +1688,7 @@ export function PortalKasir() {
                 type="button"
                 onClick={() => setCariMenu("")}
                 aria-label="Hapus pencarian"
-                className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-tinta-500 active:bg-bersih-100"
+                className="-mr-1 grid size-9 shrink-0 place-items-center rounded-full text-tinta-500 active:bg-bersih-100"
               >
                 <IkonSilang className="size-4" />
               </button>
