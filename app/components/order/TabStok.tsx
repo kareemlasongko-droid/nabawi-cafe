@@ -1402,12 +1402,16 @@ function BagianCatat() {
   const [bahan, setBahan] = useState<Bahan[]>([]);
   const [gerakan, setGerakan] = useState<Gerakan[]>([]);
   const [pesan, setPesan] = useState("");
+  const [cariBuku, setCariBuku] = useState("");
+  const [filterJenis, setFilterJenis] = useState<string>("semua");
+  const [filterOleh, setFilterOleh] = useState<string>("semua");
+  const [filterTanggal, setFilterTanggal] = useState<string>("");
 
   const muat = useCallback(async () => {
     try {
       const [bRes, gRes] = await Promise.all([
         fetch("/api/order/stok?lihat=bahan", { cache: "no-store" }),
-        fetch("/api/order/stok?lihat=gerakan&batas=40", { cache: "no-store" }),
+        fetch("/api/order/stok?lihat=gerakan&batas=200", { cache: "no-store" }),
       ]);
       const b = await bRes.json();
       const g = await gRes.json();
@@ -1421,6 +1425,38 @@ function BagianCatat() {
   useEffect(() => {
     muat();
   }, [muat]);
+
+  const daftarStaff = useMemo(() => {
+    const unik = new Set<string>();
+    for (const g of gerakan) {
+      const nama = (g.oleh || "").trim();
+      if (nama) unik.add(nama);
+    }
+    return [...unik].sort((a, b) => a.localeCompare(b, "id"));
+  }, [gerakan]);
+
+  const gerakanTersaring = useMemo(() => {
+    const q = cariBuku.trim().toLowerCase();
+    return gerakan.filter((g) => {
+      if (filterJenis !== "semua" && g.jenis !== filterJenis) return false;
+      if (filterOleh !== "semua" && (g.oleh || "").trim() !== filterOleh) return false;
+      if (filterTanggal && formatWaktuStok(g.dibuat_at).tanggalKey !== filterTanggal) return false;
+      if (q) {
+        const cocok =
+          g.bahan.toLowerCase().includes(q) ||
+          (g.catatan || "").toLowerCase().includes(q) ||
+          (g.oleh || "").toLowerCase().includes(q);
+        if (!cocok) return false;
+      }
+      return true;
+    });
+  }, [gerakan, cariBuku, filterJenis, filterOleh, filterTanggal]);
+
+  const adaFilter =
+    cariBuku.trim() !== "" ||
+    filterJenis !== "semua" ||
+    filterOleh !== "semua" ||
+    filterTanggal !== "";
 
   if (bahan.length === 0) {
     return (
@@ -1438,32 +1474,119 @@ function BagianCatat() {
       <FormBuang bahan={bahan} onSelesai={muat} />
 
       <div>
-        <p className="mb-1.5 text-[0.75rem] font-extrabold uppercase tracking-wider text-tinta-500">
-          Buku besar stok
-        </p>
-        <ul className="divide-y divide-bersih-200 overflow-hidden rounded-[0.875rem] border border-bersih-200 bg-bersih-0">
-          {gerakan.map((g) => (
-            <li key={g.id} className="flex items-baseline gap-2 px-3 py-1.5">
-              <span className="w-16 shrink-0 text-[0.6875rem] font-bold uppercase text-tinta-500">
-                {LABEL_JENIS[g.jenis] ?? g.jenis}
-              </span>
-              <span className="min-w-0 flex-1 truncate text-[0.75rem] text-tinta-900">
-                {g.bahan}
-              </span>
-              <span
-                className={[
-                  "shrink-0 text-[0.75rem] font-bold tabular-nums",
-                  Number(g.jumlah) < 0 ? "text-sela-800" : "text-forest-700",
-                ].join(" ")}
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <p className="text-[0.75rem] font-extrabold uppercase tracking-wider text-tinta-500">
+            Buku besar stok
+          </p>
+          <span className="text-[0.6875rem] tabular-nums text-tinta-500">
+            {gerakanTersaring.length} dari {gerakan.length} catatan
+          </span>
+        </div>
+
+        <div className="mb-2 grid gap-2 rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-2.5">
+          <label className="relative block">
+            <IkonCari className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-tinta-500" />
+            <span className="sr-only">Cari buku besar stok</span>
+            <input
+              value={cariBuku}
+              onChange={(e) => setCariBuku(e.target.value)}
+              type="search"
+              inputMode="search"
+              placeholder="Cari bahan, catatan, atau staff…"
+              aria-label="Cari bahan, catatan, atau staff"
+              className="h-10 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-50 pl-10 pr-3 text-[0.8125rem] text-tinta-900 outline-none placeholder:text-tinta-500 focus:border-tinta-700"
+            />
+          </label>
+
+          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+            <select
+              aria-label="Filter jenis gerakan stok"
+              value={filterJenis}
+              onChange={(e) => setFilterJenis(e.target.value)}
+              className="h-10 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-0 pl-2.5 pr-9 text-[0.8125rem] text-tinta-800 outline-none focus:border-forest-500"
+            >
+              <option value="semua">Semua jenis</option>
+              {Object.entries(LABEL_JENIS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter staff pencatat"
+              value={filterOleh}
+              onChange={(e) => setFilterOleh(e.target.value)}
+              className="h-10 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-0 pl-2.5 pr-9 text-[0.8125rem] text-tinta-800 outline-none focus:border-forest-500"
+            >
+              <option value="semua">Semua staff</option>
+              {daftarStaff.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+
+            <input
+              type="date"
+              aria-label="Filter tanggal"
+              value={filterTanggal}
+              onChange={(e) => setFilterTanggal(e.target.value)}
+              className="h-10 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-0 px-2.5 text-[0.8125rem] text-tinta-800 outline-none focus:border-forest-500"
+            />
+          </div>
+
+          {adaFilter && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setCariBuku("");
+                  setFilterJenis("semua");
+                  setFilterOleh("semua");
+                  setFilterTanggal("");
+                }}
+                className="text-[0.75rem] font-bold text-sela-800 hover:underline"
               >
-                {Number(g.jumlah) > 0 ? "+" : ""}
-                {fmt(Number(g.jumlah))} {g.satuan}
-              </span>
-            </li>
-          ))}
-          {gerakan.length === 0 && (
+                Reset filter
+              </button>
+            </div>
+          )}
+        </div>
+
+        <ul className="divide-y divide-bersih-200 overflow-hidden rounded-[0.875rem] border border-bersih-200 bg-bersih-0">
+          {gerakanTersaring.map((g) => {
+            const waktu = formatWaktuStok(g.dibuat_at);
+            return (
+              <li key={g.id} className="px-3 py-2">
+                <div className="flex items-baseline gap-2">
+                  <span className="w-16 shrink-0 text-[0.6875rem] font-bold uppercase text-tinta-500">
+                    {LABEL_JENIS[g.jenis] ?? g.jenis}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[0.8125rem] font-bold text-tinta-900">
+                    {g.bahan}
+                  </span>
+                  <span
+                    className={[
+                      "shrink-0 text-[0.8125rem] font-extrabold tabular-nums",
+                      Number(g.jumlah) < 0 ? "text-sela-800" : "text-forest-700",
+                    ].join(" ")}
+                  >
+                    {Number(g.jumlah) > 0 ? "+" : ""}
+                    {fmt(Number(g.jumlah))} {g.satuan}
+                  </span>
+                </div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-[4.5rem] text-[0.6875rem] text-tinta-500">
+                  {waktu.tampilan && <span className="tabular-nums">{waktu.tampilan}</span>}
+                  {g.oleh && <span>· oleh {g.oleh}</span>}
+                  {g.catatan && <span className="text-tinta-700">· {g.catatan}</span>}
+                </div>
+              </li>
+            );
+          })}
+          {gerakanTersaring.length === 0 && (
             <li className="px-3 py-4 text-center text-[0.75rem] text-tinta-500">
-              Belum ada gerakan stok.
+              {gerakan.length === 0 ? "Belum ada gerakan stok." : "Tidak ada catatan yang cocok dengan filter."}
             </li>
           )}
         </ul>
@@ -1990,4 +2113,29 @@ function KotakKosong({ judul, isi }: { judul: string; isi: string }) {
 function fmt(n: number): string {
   if (!Number.isFinite(n)) return "0";
   return String(Math.round(n * 100) / 100);
+}
+
+/** Format timestamp ISO ke tanggal & jam WIB serta kunci YYYY-MM-DD untuk filter tanggal. */
+function formatWaktuStok(iso: string): { tanggalKey: string; tampilan: string } {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return { tanggalKey: "", tampilan: "" };
+  const tanggalKey = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+  const tanggal = new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(d);
+  const jam = new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(d);
+  return { tanggalKey, tampilan: `${tanggal} · ${jam} WIB` };
 }
