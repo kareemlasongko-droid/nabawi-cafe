@@ -52,6 +52,14 @@ import type { BarisRiwayat, RingkasanPenjualan } from "@/app/lib/order/riwayat";
 type Saringan = SaringanStatus;
 type HppMenuAdmin = { hpp: number; lengkap: boolean; jumlah_bahan: number };
 
+type RiwayatBiaya = {
+  id: number;
+  siapa: string;
+  sebelum: AturanBiaya | null;
+  sesudah: AturanBiaya | null;
+  created_at: string;
+};
+
 export function PortalAdmin({
   awal,
   aturanAwal,
@@ -70,6 +78,7 @@ export function PortalAdmin({
   const [hppMenu, setHppMenu] = useState<Map<number, HppMenuAdmin>>(new Map());
   const [aturan, setAturan] = useState<AturanBiaya>(aturanAwal);
   const [aturanDraf, setAturanDraf] = useState<AturanBiaya>(aturanAwal);
+  const [riwayatBiaya, setRiwayatBiaya] = useState<RiwayatBiaya[] | null>(null);
   const [sibukBiaya, setSibukBiaya] = useState(false);
   const [pesanBiaya, setPesanBiaya] = useState("");
   const [galat, setGalat] = useState(galatAwal);
@@ -204,6 +213,25 @@ export function PortalAdmin({
     if (tab === "penjualan") void muatPenjualan();
   }, [tab, muatPenjualan]);
 
+  const muatBiaya = useCallback(async () => {
+    try {
+      const res = await fetch("/api/order/biaya", { cache: "no-store" });
+      if (!res.ok) return;
+      const j = (await res.json()) as { aturan?: AturanBiaya; riwayat?: RiwayatBiaya[] };
+      if (j.aturan) {
+        setAturan(j.aturan);
+        setAturanDraf(j.aturan);
+      }
+      if (Array.isArray(j.riwayat)) setRiwayatBiaya(j.riwayat);
+    } catch {
+      /* abaikan gangguan sesaat; nilai awal tetap tampil */
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab === "biaya") void muatBiaya();
+  }, [tab, muatBiaya]);
+
   // Peta id → nama. Dipakai pencarian menu dan label kategori.
   // Identitasnya dijaga stabil karena ikut jadi dependensi useMemo di bawah:
   // kalau dibuat ulang tiap render, hasil saringan dihitung ulang terus.
@@ -296,7 +324,8 @@ export function PortalAdmin({
       }
       setAturan(j.aturan);
       setAturanDraf(j.aturan);
-      setPesanBiaya("Biaya tersimpan dan berlaku untuk tagihan berikutnya.");
+      setPesanBiaya("Biaya tersimpan dan langsung berlaku untuk pesanan baru.");
+      void muatBiaya();
     } catch {
       setPesanBiaya("Koneksi terputus. Biaya belum tersimpan.");
     } finally {
@@ -628,22 +657,68 @@ export function PortalAdmin({
         </div>
       )}
 
-      {tab === "menu" && (
+      {tab === "menu" && (baru || sunting) && (
+        <FormHalamanMenu
+          menu={sunting ?? undefined}
+          kategori={awal.kategori}
+          resepList={resepMaster}
+          resepAwalId={resepAwalUntukMenu}
+          onBuatResepDulu={() => {
+            setBaru(false);
+            setSunting(null);
+            setResepAwalUntukMenu(null);
+            setTabStokAwal("resep");
+            setTab("stok");
+            window.scrollTo({ top: 0 });
+          }}
+          onTutup={() => {
+            setBaru(false);
+            setSunting(null);
+            setResepAwalUntukMenu(null);
+          }}
+          onSimpan={async (patch) => {
+            if (sunting) {
+              const ok = await ubahMenu(sunting, patch);
+              if (ok) setSunting(null);
+            } else {
+              await simpanBaru({
+                resep_id: patch.resep_id ?? undefined,
+                nama: patch.nama ?? "",
+                deskripsi: patch.deskripsi ?? "",
+                harga: patch.harga ?? 0,
+                kategori_id: patch.kategori_id ?? null,
+                biaya_kemasan: patch.biaya_kemasan ?? 0,
+                pilihan: patch.pilihan ?? [],
+                rekomendasi: patch.rekomendasi === true,
+                foto_url: patch.foto_url ?? null,
+              });
+            }
+          }}
+          sibuk={sibuk}
+        />
+      )}
+
+      {tab === "menu" && !baru && !sunting && (
         <div className="p-4 sm:p-6">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <p className="text-[0.6875rem] leading-snug text-tinta-500">
-              Harga yang diubah di sini tidak mengubah tagihan yang sudah terbuka — tagihan
-              memakai harga saat dipesan.
-            </p>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-[1.0625rem] font-extrabold tracking-tight text-tinta-900">
+                Daftar menu
+              </h2>
+              <p className="mt-0.5 text-[0.75rem] text-tinta-500">
+                Perubahan harga hanya berlaku untuk pesanan baru.
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => {
                 setResepAwalUntukMenu(null);
                 void muatResepMaster();
                 setBaru(true);
+                window.scrollTo({ top: 0 });
               }}
               disabled={!bisaUbah}
-              className="tombol-utama h-11 shrink-0 px-3.5 text-[0.8125rem] sm:h-10"
+              className="tombol-utama h-11 shrink-0 rounded-[0.625rem] px-4 text-[0.8125rem]"
             >
               <IkonTambah className="size-4" />
               Menu baru
@@ -1016,93 +1091,219 @@ export function PortalAdmin({
       )}
 
       {tab === "biaya" && (
-        <div className="max-w-xl p-4 sm:p-6">
-          <p className="mb-3 text-[0.8125rem] leading-relaxed text-tinta-500">
-            Atur biaya yang diterapkan pada tagihan baru. Jika biaya layanan persen lebih dari 0,
-            nilai tetap diabaikan; isi 0% untuk memakai biaya tetap.
-          </p>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void simpanAturanBiaya();
-            }}
-            className="space-y-3 rounded-[0.875rem] bg-bersih-0 p-4 shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)]"
+        <div className="max-w-3xl space-y-5 p-4 sm:p-6">
+          {/* Section 1: Biaya yang sedang berjalan */}
+          <section
+            aria-labelledby="biaya-berjalan-judul"
+            className="rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-4 shadow-[0_1px_2px_rgba(22,19,15,0.04)] sm:p-5"
           >
-            <label className="block text-[0.8125rem] font-bold text-tinta-700">
-              Pajak (%)
-              <input
-                type="number"
-                min="0"
-                max="100"
-                step="0.1"
-                required
-                value={aturanDraf.pajakPersen}
-                onChange={(e) => setAturanDraf((a) => ({ ...a, pajakPersen: Number(e.target.value) }))}
-                disabled={!bisaUbah || sibukBiaya}
-                className="mt-1 h-11 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-100 px-3 font-semibold tabular-nums text-tinta-900 outline-none focus:border-forest-700 disabled:opacity-50"
-              />
-            </label>
-            <label className="block text-[0.8125rem] font-bold text-tinta-700">
-              Biaya layanan (%) — 0 untuk memakai biaya tetap
-              <input
-                type="number"
-                min="0"
-                max="100"
-                step="0.1"
-                required
-                value={aturanDraf.layananPersen}
-                onChange={(e) => setAturanDraf((a) => ({ ...a, layananPersen: Number(e.target.value) }))}
-                disabled={!bisaUbah || sibukBiaya}
-                className="mt-1 h-11 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-100 px-3 font-semibold tabular-nums text-tinta-900 outline-none focus:border-forest-700 disabled:opacity-50"
-              />
-            </label>
-            <label className="block text-[0.8125rem] font-bold text-tinta-700">
-              Biaya layanan tetap (Rp)
-              <input
-                type="number"
-                min="0"
-                step="100"
-                required
-                value={aturanDraf.layananRp}
-                onChange={(e) => setAturanDraf((a) => ({ ...a, layananRp: Number(e.target.value) }))}
-                disabled={!bisaUbah || sibukBiaya}
-                className="mt-1 h-11 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-100 px-3 font-semibold tabular-nums text-tinta-900 outline-none focus:border-forest-700 disabled:opacity-50"
-              />
-            </label>
-            <label className="block text-[0.8125rem] font-bold text-tinta-700">
-              Pembulatan ke (Rp)
-              <input
-                type="number"
-                min="1"
-                max="1000000"
-                step="1"
-                required
-                value={aturanDraf.pembulatan}
-                onChange={(e) => setAturanDraf((a) => ({ ...a, pembulatan: Number(e.target.value) }))}
-                disabled={!bisaUbah || sibukBiaya}
-                className="mt-1 h-11 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-100 px-3 font-semibold tabular-nums text-tinta-900 outline-none focus:border-forest-700 disabled:opacity-50"
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={!bisaUbah || sibukBiaya}
-              className="tombol-utama h-11 w-full justify-center px-4 text-[0.875rem] disabled:opacity-50"
-            >
-              {sibukBiaya ? "Menyimpan…" : "Simpan biaya"}
-            </button>
-            {pesanBiaya && <p role="status" className="text-[0.75rem] font-semibold text-tinta-700">{pesanBiaya}</p>}
-          </form>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 id="biaya-berjalan-judul" className="text-[1rem] font-extrabold text-tinta-900">
+                  Biaya yang sedang berjalan
+                </h2>
+                <p className="mt-0.5 text-[0.75rem] text-tinta-500">
+                  Aturan aktif yang otomatis diterapkan pada setiap pesanan pelanggan saat ini.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-daun-100 px-2.5 py-1 text-[0.6875rem] font-extrabold uppercase tracking-wider text-forest-700">
+                <span className="size-1.5 rounded-full bg-forest-700" aria-hidden="true" />
+                Aktif
+              </span>
+            </div>
 
-          <div className="mt-3 rounded-[0.875rem] bg-bersih-0 p-4 shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)]">
-            <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
-              Contoh pada subtotal Rp100.000
-            </p>
-            <ContohBiaya aturan={aturanDraf} />
-          </div>
-          <p className="mt-3 text-[0.6875rem] leading-relaxed text-tinta-500">
-            Perubahan hanya berlaku untuk tagihan yang dibuat setelah biaya disimpan.
-          </p>
+            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="rounded-[0.625rem] bg-bersih-50 p-3">
+                <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">Pajak</p>
+                <p className="mt-1 text-[1.125rem] font-extrabold tabular-nums text-tinta-900">
+                  {aturan.pajakPersen}%
+                </p>
+              </div>
+              <div className="rounded-[0.625rem] bg-bersih-50 p-3">
+                <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">Layanan</p>
+                <p className="mt-1 text-[1.125rem] font-extrabold tabular-nums text-tinta-900">
+                  {aturan.layananPersen > 0 ? `${aturan.layananPersen}%` : rupiah(aturan.layananRp)}
+                </p>
+              </div>
+              <div className="rounded-[0.625rem] bg-bersih-50 p-3">
+                <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">Pembulatan</p>
+                <p className="mt-1 text-[1.125rem] font-extrabold tabular-nums text-tinta-900">
+                  {rupiah(aturan.pembulatan)}
+                </p>
+              </div>
+              <div className="rounded-[0.625rem] bg-bersih-50 p-3">
+                <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">Mode layanan</p>
+                <p className="mt-1 text-[0.875rem] font-extrabold text-tinta-900">
+                  {aturan.layananPersen > 0 ? "Persentase" : "Nominal tetap"}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-3 rounded-[0.625rem] border border-bersih-200 bg-bersih-50/70 p-3">
+              <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
+                Simulasi tagihan aktif (subtotal Rp100.000)
+              </p>
+              <ContohBiaya aturan={aturan} />
+            </div>
+          </section>
+
+          {/* Section 2: Ubah aturan biaya */}
+          <section aria-labelledby="ubah-biaya-judul">
+            <div className="mb-2.5">
+              <h2 id="ubah-biaya-judul" className="text-[1rem] font-extrabold text-tinta-900">
+                Ubah aturan biaya
+              </h2>
+              <p className="mt-0.5 text-[0.75rem] text-tinta-500">
+                Jika biaya layanan (%) lebih dari 0, biaya tetap diabaikan. Perubahan hanya berlaku untuk pesanan baru.
+              </p>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void simpanAturanBiaya();
+              }}
+              className="space-y-4 rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-4 shadow-[0_1px_2px_rgba(22,19,15,0.04)] sm:p-5"
+            >
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-[0.8125rem] font-bold text-tinta-700">
+                  Pajak (%)
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.1"
+                    required
+                    value={aturanDraf.pajakPersen}
+                    onChange={(e) => setAturanDraf((a) => ({ ...a, pajakPersen: Number(e.target.value) }))}
+                    disabled={!bisaUbah || sibukBiaya}
+                    className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 px-3 font-semibold tabular-nums text-tinta-900 outline-none focus:border-forest-800 focus:bg-bersih-0 disabled:opacity-50"
+                  />
+                </label>
+                <label className="block text-[0.8125rem] font-bold text-tinta-700">
+                  Biaya layanan (%)
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.1"
+                    required
+                    value={aturanDraf.layananPersen}
+                    onChange={(e) => setAturanDraf((a) => ({ ...a, layananPersen: Number(e.target.value) }))}
+                    disabled={!bisaUbah || sibukBiaya}
+                    className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 px-3 font-semibold tabular-nums text-tinta-900 outline-none focus:border-forest-800 focus:bg-bersih-0 disabled:opacity-50"
+                  />
+                </label>
+                <label className="block text-[0.8125rem] font-bold text-tinta-700">
+                  Biaya layanan tetap (Rp)
+                  <input
+                    type="number"
+                    min="0"
+                    step="100"
+                    required
+                    value={aturanDraf.layananRp}
+                    onChange={(e) => setAturanDraf((a) => ({ ...a, layananRp: Number(e.target.value) }))}
+                    disabled={!bisaUbah || sibukBiaya}
+                    className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 px-3 font-semibold tabular-nums text-tinta-900 outline-none focus:border-forest-800 focus:bg-bersih-0 disabled:opacity-50"
+                  />
+                </label>
+                <label className="block text-[0.8125rem] font-bold text-tinta-700">
+                  Pembulatan ke (Rp)
+                  <input
+                    type="number"
+                    min="1"
+                    max="1000000"
+                    step="1"
+                    required
+                    value={aturanDraf.pembulatan}
+                    onChange={(e) => setAturanDraf((a) => ({ ...a, pembulatan: Number(e.target.value) }))}
+                    disabled={!bisaUbah || sibukBiaya}
+                    className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 px-3 font-semibold tabular-nums text-tinta-900 outline-none focus:border-forest-800 focus:bg-bersih-0 disabled:opacity-50"
+                  />
+                </label>
+              </div>
+
+              {(aturanDraf.pajakPersen !== aturan.pajakPersen ||
+                aturanDraf.layananPersen !== aturan.layananPersen ||
+                aturanDraf.layananRp !== aturan.layananRp ||
+                aturanDraf.pembulatan !== aturan.pembulatan) && (
+                <div className="rounded-[0.625rem] border border-sela-200 bg-sela-50/70 p-3">
+                  <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-sela-800">
+                    Pratinjau perubahan (subtotal Rp100.000)
+                  </p>
+                  <ContohBiaya aturan={aturanDraf} />
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={!bisaUbah || sibukBiaya}
+                className="tombol-utama h-11 w-full justify-center rounded-[0.625rem] px-4 text-[0.875rem] disabled:opacity-50"
+              >
+                {sibukBiaya ? "Menyimpan…" : "Simpan biaya"}
+              </button>
+              {pesanBiaya && (
+                <p role="status" className="text-[0.75rem] font-semibold text-forest-800">
+                  {pesanBiaya}
+                </p>
+              )}
+            </form>
+          </section>
+
+          {/* Section 3: Riwayat biaya yang sudah pernah dipakai */}
+          <section
+            aria-labelledby="riwayat-biaya-judul"
+            className="rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-4 shadow-[0_1px_2px_rgba(22,19,15,0.04)] sm:p-5"
+          >
+            <div className="mb-3 flex items-baseline justify-between gap-2">
+              <div>
+                <h2 id="riwayat-biaya-judul" className="text-[1rem] font-extrabold text-tinta-900">
+                  Riwayat biaya
+                </h2>
+                <p className="mt-0.5 text-[0.75rem] text-tinta-500">
+                  Catatan aturan pajak dan layanan yang pernah diterapkan sebelumnya.
+                </p>
+              </div>
+              {riwayatBiaya && (
+                <span className="shrink-0 text-[0.75rem] font-semibold tabular-nums text-tinta-500">
+                  {riwayatBiaya.length} perubahan
+                </span>
+              )}
+            </div>
+
+            {riwayatBiaya === null ? (
+              <p className="py-4 text-center text-[0.8125rem] text-tinta-500">Memuat riwayat biaya…</p>
+            ) : riwayatBiaya.length === 0 ? (
+              <p className="rounded-[0.625rem] border border-dashed border-bersih-200 bg-bersih-50 px-4 py-6 text-center text-[0.8125rem] text-tinta-500">
+                Belum ada riwayat perubahan biaya yang tercatat.
+              </p>
+            ) : (
+              <ul className="divide-y divide-bersih-200">
+                {riwayatBiaya.map((r) => {
+                  const baruVal = r.sesudah;
+                  const lamaVal = r.sebelum;
+                  const waktu = formatWaktuBiaya(r.created_at);
+                  return (
+                    <li key={r.id} className="py-3 first:pt-1 last:pb-1">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <p className="text-[0.8125rem] font-bold text-tinta-900">
+                          {baruVal ? ringkasAturanBiaya(baruVal) : "Pembaruan aturan biaya"}
+                        </p>
+                        <span className="text-[0.6875rem] tabular-nums text-tinta-500">
+                          {waktu} · oleh {r.siapa}
+                        </span>
+                      </div>
+                      {lamaVal && (
+                        <p className="mt-1 text-[0.75rem] text-tinta-500">
+                          Sebelumnya: {ringkasAturanBiaya(lamaVal)}
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
         </div>
       )}
 
@@ -1250,52 +1451,6 @@ export function PortalAdmin({
         </div>
       )}
 
-      {sunting && (
-        <DialogMenu
-          menu={sunting}
-          kategori={awal.kategori}
-          onTutup={() => setSunting(null)}
-          onSimpan={async (patch) => {
-            const ok = await ubahMenu(sunting, patch);
-            if (ok) setSunting(null);
-          }}
-          sibuk={sibuk}
-        />
-      )}
-
-      {baru && (
-        <DialogMenu
-          kategori={awal.kategori}
-          resepList={resepMaster}
-          resepAwalId={resepAwalUntukMenu}
-          onBuatResepDulu={() => {
-            setBaru(false);
-            setResepAwalUntukMenu(null);
-            setTabStokAwal("resep");
-            setTab("stok");
-            window.scrollTo({ top: 0 });
-          }}
-          onTutup={() => {
-            setBaru(false);
-            setResepAwalUntukMenu(null);
-          }}
-          onSimpan={async (patch) => {
-            await simpanBaru({
-              resep_id: patch.resep_id ?? undefined,
-              nama: patch.nama ?? "",
-              deskripsi: patch.deskripsi ?? "",
-              harga: patch.harga ?? 0,
-              kategori_id: patch.kategori_id ?? null,
-              biaya_kemasan: patch.biaya_kemasan ?? 0,
-              pilihan: patch.pilihan ?? [],
-              rekomendasi: patch.rekomendasi === true,
-              foto_url: patch.foto_url ?? null,
-            });
-          }}
-          sibuk={sibuk}
-        />
-      )}
-
       {tersimpan && (
         <div
           role="status"
@@ -1343,7 +1498,30 @@ function ContohBiaya({ aturan }: { aturan: AturanBiaya }) {
   );
 }
 
-function DialogMenu({
+function ringkasAturanBiaya(a: AturanBiaya): string {
+  const layanan = a.layananPersen > 0 ? `Layanan ${a.layananPersen}%` : `Layanan ${rupiah(a.layananRp)}`;
+  return `Pajak ${a.pajakPersen}% · ${layanan} · Bulat ${rupiah(a.pembulatan)}`;
+}
+
+function formatWaktuBiaya(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const tgl = new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(d);
+  const jam = new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(d);
+  return `${tgl} · ${jam} WIB`;
+}
+
+function FormHalamanMenu({
   menu,
   kategori,
   resepList = [],
@@ -1423,21 +1601,26 @@ function DialogMenu({
     : null;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="judul-dialog-menu"
-      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-tinta-900/50 p-4"
-    >
-      <div className="my-auto w-full max-w-md rounded-[0.875rem] bg-bersih-0 p-4 shadow-2xl">
-        <h3 id="judul-dialog-menu" className="text-[1.0625rem] font-extrabold text-tinta-900">
-          {menu ? "Ubah menu" : "Tambah menu dari resep"}
-        </h3>
-        {!menu && (
-          <p className="mt-1 text-[0.75rem] leading-snug text-tinta-500">
-            Pilih resep yang sudah dibuat, lalu isi nama dan deskripsi menu. Stok dikelola di bahan baku, bukan pada menu.
-          </p>
-        )}
+    <div className="mx-auto max-w-2xl p-4 sm:p-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={onTutup}
+          className="inline-flex h-11 items-center gap-2 rounded-[0.625rem] border border-bersih-200 bg-bersih-0 px-3.5 text-[0.8125rem] font-bold text-tinta-700 transition hover:bg-bersih-100"
+        >
+          ← Kembali ke daftar menu
+        </button>
+      </div>
+
+      <div className="rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-4 shadow-[0_1px_2px_rgba(22,19,15,0.04)] sm:p-6">
+        <h2 className="text-[1.25rem] font-extrabold tracking-tight text-tinta-900">
+          {menu ? `Edit menu · ${menu.nama}` : "Tambah menu baru"}
+        </h2>
+        <p className="mt-1 text-[0.8125rem] leading-snug text-tinta-500">
+          {menu
+            ? "Perbarui detail menu, harga jual, atau varian. Perubahan harga hanya berlaku untuk pesanan baru."
+            : "Pilih resep yang sudah dibuat, lalu isi nama dan deskripsi menu. Stok dikelola pada bahan baku."}
+        </p>
 
         {!menu && (
           <div className="mt-3 rounded-[0.625rem] border border-bersih-200 bg-bersih-50 p-3">

@@ -1,12 +1,41 @@
-/** PATCH /api/order/biaya — simpan pajak, layanan, dan pembulatan. */
+/** GET & PATCH /api/order/biaya — baca riwayat & simpan pajak, layanan, dan pembulatan. */
 import { NextResponse } from "next/server";
 import { wajibStaf } from "@/app/lib/order/portal-auth";
 import { db, punyaKunciServer } from "@/app/lib/order/db";
+import { ambilAturan } from "@/app/lib/order/katalog";
 import type { AturanBiaya } from "@/app/lib/order/aturan";
 
 export const dynamic = "force-dynamic";
 
 const KEYS = ["pajak_persen", "layanan_persen", "layanan_rp", "pembulatan"] as const;
+
+export async function GET(req: Request) {
+  const akses = await wajibStaf(req, ["admin", "superadmin", "kasir"]);
+  if (!akses.ok) return akses.respons;
+  if (!punyaKunciServer()) {
+    return NextResponse.json({ aturan: await ambilAturan(), riwayat: [] });
+  }
+
+  const [aturan, log] = await Promise.all([
+    ambilAturan(),
+    db<
+      {
+        id: number;
+        siapa: string;
+        sebelum: AturanBiaya | null;
+        sesudah: AturanBiaya | null;
+        created_at: string;
+      }[]
+    >("log_perubahan", {
+      q: "select=id,siapa,sebelum,sesudah,created_at&aksi=eq.ubah_biaya&entitas=eq.pengaturan&order=id.desc&limit=30",
+    }),
+  ]);
+
+  return NextResponse.json({
+    aturan,
+    riwayat: log.ok ? log.data : [],
+  });
+}
 
 export async function PATCH(req: Request) {
   const akses = await wajibStaf(req, ["admin", "superadmin"]);
@@ -38,6 +67,7 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ pesan: "Pembulatan harus berupa bilangan bulat antara Rp1 dan Rp1.000.000." }, { status: 400 });
   }
 
+  const sebelum = await ambilAturan();
   const nilai: AturanBiaya = { pajakPersen, layananPersen, layananRp, pembulatan };
   const baris = [
     { kunci: KEYS[0], nilai: String(pajakPersen), keterangan: "Persentase pajak" },
@@ -79,7 +109,7 @@ export async function PATCH(req: Request) {
       aksi: "ubah_biaya",
       entitas: "pengaturan",
       entitas_id: "aturan_biaya",
-      sebelum: null,
+      sebelum,
       sesudah: nilai,
     },
   });
