@@ -1,8 +1,9 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BilahStaf } from "./Kerangka";
+import { LogoNabawi } from "./LogoNabawi";
 
 const TUJUAN_ROLE: Record<string, string> = {
   superadmin: "/superadmin",
@@ -49,48 +50,84 @@ export function LoginStaf({ tujuan }: { tujuan: string }) {
   }
 
   return (
-    <div className="min-h-dvh bg-bersih-50">
-      <BilahStaf judul="Masuk staf" keterangan="Portal internal Nabawi Cafe" />
-      <main className="mx-auto max-w-md p-4 pt-8 sm:p-6 sm:pt-12">
-        <form onSubmit={masuk} className="rounded-2xl border border-bersih-200 bg-bersih-0 p-5 shadow-sm sm:p-6">
-          <p className="text-xs font-bold uppercase tracking-widest text-forest-800">Akses staf</p>
-          <h1 className="mt-1 text-2xl font-extrabold text-tinta-900">Masuk ke portal</h1>
-          <label className="mt-5 block text-sm font-bold text-tinta-800">Nomor WhatsApp
-            <input autoComplete="username" inputMode="tel" required value={whatsapp} onChange={e=>setWhatsapp(e.target.value)} placeholder="08xx atau +62..." className="mt-1 h-12 w-full rounded-xl border border-bersih-300 bg-cream-50 px-3 text-base outline-none focus:border-forest-700" />
+    <div className="flex min-h-dvh flex-col bg-forest-950 bg-[radial-gradient(ellipse_at_top,_rgba(47,90,60,0.42)_0%,_rgba(20,35,26,0)_68%)] text-cream-50">
+      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
+        <LogoNabawi tema="gelap" ukuran={36} keterangan="Portal internal staf" />
+        <Link
+          href="/"
+          className="inline-flex min-h-11 items-center rounded-[0.625rem] px-3 text-[0.8125rem] font-bold text-cream-200 transition hover:bg-cream-50/10 hover:text-cream-50"
+        >
+          ← Beranda
+        </Link>
+      </header>
+
+      <main className="mx-auto flex w-full max-w-[27.5rem] flex-1 items-center px-4 pb-10 pt-2 sm:px-6">
+        <form
+          onSubmit={masuk}
+          className="w-full rounded-[1.25rem] border border-cream-200/60 bg-cream-50 p-6 text-tinta-900 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.55)] sm:p-8"
+        >
+          <h1 className="text-[1.375rem] font-extrabold leading-[1.2] tracking-[-0.02em] text-tinta-900">
+            Masuk ke portal staf
+          </h1>
+          <p className="mt-1.5 text-[0.875rem] leading-relaxed text-tinta-700">
+            Gunakan nomor WhatsApp dan kata sandi akun yang terdaftar.
+          </p>
+
+          <label className="mt-6 block text-[0.8125rem] font-bold text-tinta-900">
+            Nomor WhatsApp
+            <input
+              autoComplete="username"
+              inputMode="tel"
+              required
+              value={whatsapp}
+              onChange={(e) => setWhatsapp(e.target.value)}
+              placeholder="08xx atau +62..."
+              className="mt-1.5 h-12 w-full rounded-[0.625rem] border border-bersih-300 bg-bersih-0 px-3.5 text-[0.9375rem] text-tinta-900 outline-none transition placeholder:text-tinta-500 focus:border-forest-800 focus:ring-2 focus:ring-forest-800/15"
+            />
           </label>
-          <label className="mt-4 block text-sm font-bold text-tinta-800">
+
+          <label className="mt-4 block text-[0.8125rem] font-bold text-tinta-900">
             Kata sandi
-            <div className="relative mt-1 flex items-center">
+            <div className="relative mt-1.5 flex items-center">
               <input
                 autoComplete="current-password"
                 type={tampilSandi ? "text" : "password"}
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="h-12 w-full rounded-xl border border-bersih-300 bg-cream-50 pl-3 pr-24 text-base outline-none focus:border-forest-700"
+                placeholder="Masukkan kata sandi"
+                className="h-12 w-full rounded-[0.625rem] border border-bersih-300 bg-bersih-0 pl-3.5 pr-28 text-[0.9375rem] text-tinta-900 outline-none transition placeholder:text-tinta-500 focus:border-forest-800 focus:ring-2 focus:ring-forest-800/15"
               />
               <button
                 type="button"
                 onClick={() => setTampilSandi((v) => !v)}
                 aria-pressed={tampilSandi}
-                className="absolute right-1.5 inline-flex h-9 items-center rounded-lg px-2.5 text-xs font-bold text-tinta-700 transition hover:bg-bersih-200/70"
+                className="absolute right-1.5 inline-flex h-9 items-center rounded-[0.5rem] px-3 text-[0.75rem] font-bold text-tinta-700 transition hover:bg-bersih-100"
               >
                 {tampilSandi ? "Sembunyikan" : "Tampilkan"}
               </button>
             </div>
           </label>
+
           {pesan && (
             <p
               role="alert"
-              className="mt-3 rounded-lg border border-sela-200 bg-sela-50 px-3 py-2 text-sm font-semibold text-sela-800"
+              className="mt-4 rounded-[0.625rem] border border-sela-200 bg-sela-50 px-3.5 py-2.5 text-[0.8125rem] font-semibold text-sela-800"
             >
               {pesan}
             </p>
           )}
-          <button disabled={sibuk} className="tombol-utama mt-5 h-12 w-full rounded-xl px-4">
+
+          <button
+            disabled={sibuk}
+            className="tombol-utama mt-6 h-12 w-full rounded-[0.625rem] px-4 text-[0.9375rem] font-extrabold disabled:opacity-50"
+          >
             {sibuk ? "Memeriksa…" : "Masuk"}
           </button>
-          <p className="mt-4 text-xs leading-relaxed text-tinta-500">Akses dibatasi sesuai role akun staf. Jika lupa sandi, hubungi superadmin.</p>
+
+          <p className="mt-5 border-t border-bersih-200 pt-4 text-[0.75rem] leading-relaxed text-tinta-500">
+            Akses otomatis diarahkan sesuai role akun (Kasir, Dapur, Pelayan, Admin, atau Superadmin). Jika lupa sandi, hubungi superadmin.
+          </p>
         </form>
       </main>
     </div>
