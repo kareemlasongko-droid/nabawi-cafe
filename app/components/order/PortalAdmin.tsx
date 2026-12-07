@@ -615,18 +615,23 @@ export function PortalAdmin({
       {tab === "penjualan" && (
         <div className="grid gap-4">
           <section aria-labelledby="rangkuman-admin">
-            <div className="mb-2 flex items-center gap-2">
-              <h2
-                id="rangkuman-admin"
-                className="flex-1 text-[0.9375rem] font-extrabold uppercase tracking-[0.12em] text-tinta-500"
-              >
-                Penjualan hari ini
-              </h2>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div>
+                <h2
+                  id="rangkuman-admin"
+                  className="text-[1rem] font-extrabold tracking-[-0.015em] text-tinta-900"
+                >
+                  Penjualan hari ini
+                </h2>
+                <p className="mt-0.5 text-[0.75rem] text-tinta-500">
+                  Ringkasan omzet dan transaksi yang sudah dibayar.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={muatPenjualan}
                 disabled={muatPenjualanSibuk}
-                className="tombol-tenang h-11 px-3 text-[0.8125rem] sm:h-9 sm:text-[0.75rem]"
+                className="tombol-tenang h-11 rounded-[0.625rem] px-3.5 text-[0.8125rem] sm:h-9 sm:text-[0.75rem]"
               >
                 {muatPenjualanSibuk ? "Memuat…" : "Muat ulang"}
               </button>
@@ -642,7 +647,7 @@ export function PortalAdmin({
           <section aria-labelledby="riwayat-admin">
             <h2
               id="riwayat-admin"
-              className="mb-2 text-[0.9375rem] font-extrabold uppercase tracking-[0.12em] text-tinta-500"
+              className="mb-2 text-[1rem] font-extrabold tracking-[-0.015em] text-tinta-900"
             >
               Riwayat pesanan
             </h2>
@@ -1330,124 +1335,128 @@ export function PortalAdmin({
       )}
 
       {tab === "jam" && (
-        <div className="max-w-xl p-4 sm:p-6">
-          {/*
-            ── JAM BUKA ──
-            Pemilik meminta 24 jam "sementara". Dua tombol di bawah membuat
-            "sementara" itu benar-benar sementara: kembali ke jam normal
-            juga satu tekan, tanpa deploy dan tanpa mengedit database.
-          */}
-          <div className="rounded-[0.875rem] bg-bersih-0 p-4 shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)]">
-            <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
-              Berlaku sekarang
-            </p>
+        <div className="max-w-2xl space-y-5 p-4 sm:p-6">
+          <section className="rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-4 shadow-[0_1px_2px_rgba(22,19,15,0.04)] sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-[1rem] font-extrabold tracking-[-0.015em] text-tinta-900">
+                  Jam buka operasional
+                </h2>
+                <p className="mt-0.5 text-[0.75rem] text-tinta-500">
+                  Berlaku langsung untuk pesanan baru tanpa memutus pesanan yang sedang berjalan.
+                </p>
+              </div>
+              {jam && (
+                <span
+                  className={[
+                    "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.6875rem] font-extrabold uppercase tracking-wider",
+                    jam.buka24Jam ? "bg-daun-100 text-forest-700" : "bg-sela-50 text-sela-800",
+                  ].join(" ")}
+                >
+                  <span
+                    className={`size-1.5 rounded-full ${jam.buka24Jam ? "bg-forest-700" : "bg-sela-700"}`}
+                    aria-hidden="true"
+                  />
+                  {jam.buka24Jam ? "24 jam" : "Jam terbatas"}
+                </span>
+              )}
+            </div>
 
             {!jam ? (
-              <p className="mt-2 text-[0.875rem] text-tinta-500">Memuat…</p>
+              <p className="mt-4 text-[0.875rem] text-tinta-500">Memuat jadwal…</p>
             ) : (
               <>
-                <p className="mt-1 text-[1.25rem] font-extrabold text-tinta-900">
-                  {jam.buka24Jam ? "Buka 24 jam" : "Jam terbatas"}
-                </p>
-                <p className="mt-0.5 font-mono text-[0.8125rem] text-tinta-500">
-                  {jam.mentah}
-                </p>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[0.625rem] bg-bersih-50 px-3.5 py-3">
+                  <div>
+                    <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
+                      Jadwal aktif
+                    </p>
+                    <p className="mt-0.5 font-mono text-[0.9375rem] font-bold text-tinta-900">
+                      {jam.mentah}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => simpanJam(jam.contoh24Jam)}
+                      disabled={!bisaUbah || sibukJam || jam.buka24Jam}
+                      className="tombol-utama h-10 rounded-[0.625rem] px-3.5 text-[0.8125rem] disabled:opacity-45"
+                    >
+                      Buka 24 jam
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => simpanJam("09.00-20.00,08.00-21.00")}
+                      disabled={!bisaUbah || sibukJam}
+                      className="h-10 rounded-[0.625rem] border border-bersih-200 bg-bersih-0 px-3.5 text-[0.8125rem] font-bold text-tinta-700 transition hover:bg-bersih-100 disabled:opacity-45"
+                    >
+                      Jam normal
+                    </button>
+                  </div>
+                </div>
+
+                {jam.catatan && (
+                  <p className="mt-3 rounded-[0.625rem] border border-sela-200 bg-sela-50 p-3 text-[0.75rem] font-semibold leading-snug text-sela-800">
+                    {jam.catatan}
+                  </p>
+                )}
 
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
                     void simpanJam(`${jamHariKerja},${jamAkhirPekan}`);
                   }}
-                  className="mt-3 grid gap-2"
+                  className="mt-4 space-y-3 border-t border-bersih-200 pt-4"
                 >
-                  <label className="text-[0.75rem] font-bold text-tinta-700">
-                    Senin–Kamis
-                    <input
-                      type="text"
-                      value={jamHariKerja}
-                      onChange={(e) => setJamHariKerja(e.target.value)}
-                      placeholder="09.00-20.00"
-                      aria-label="Jam buka Senin sampai Kamis"
-                      disabled={!bisaUbah || sibukJam}
-                      className="mt-1 h-11 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-100 px-3 font-mono text-[0.875rem] text-tinta-900 outline-none focus:border-forest-700 disabled:opacity-50"
-                    />
-                  </label>
-                  <label className="text-[0.75rem] font-bold text-tinta-700">
-                    Jumat–Minggu
-                    <input
-                      type="text"
-                      value={jamAkhirPekan}
-                      onChange={(e) => setJamAkhirPekan(e.target.value)}
-                      placeholder="08.00-21.00"
-                      aria-label="Jam buka Jumat sampai Minggu"
-                      disabled={!bisaUbah || sibukJam}
-                      className="mt-1 h-11 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-100 px-3 font-mono text-[0.875rem] text-tinta-900 outline-none focus:border-forest-700 disabled:opacity-50"
-                    />
-                  </label>
-                  <p className="text-[0.6875rem] text-tinta-500">Format waktu: HH.MM-HH.MM</p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-[0.8125rem] font-bold text-tinta-700">
+                      Senin–Kamis
+                      <input
+                        type="text"
+                        value={jamHariKerja}
+                        onChange={(e) => setJamHariKerja(e.target.value)}
+                        placeholder="09.00-20.00"
+                        aria-label="Jam buka Senin sampai Kamis"
+                        disabled={!bisaUbah || sibukJam}
+                        className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 px-3 font-mono text-[0.875rem] text-tinta-900 outline-none focus:border-forest-800 focus:bg-bersih-0 disabled:opacity-50"
+                      />
+                    </label>
+                    <label className="block text-[0.8125rem] font-bold text-tinta-700">
+                      Jumat–Minggu
+                      <input
+                        type="text"
+                        value={jamAkhirPekan}
+                        onChange={(e) => setJamAkhirPekan(e.target.value)}
+                        placeholder="08.00-21.00"
+                        aria-label="Jam buka Jumat sampai Minggu"
+                        disabled={!bisaUbah || sibukJam}
+                        className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 px-3 font-mono text-[0.875rem] text-tinta-900 outline-none focus:border-forest-800 focus:bg-bersih-0 disabled:opacity-50"
+                      />
+                    </label>
+                  </div>
+                  <p className="text-[0.75rem] text-tinta-500">
+                    Format waktu: <span className="font-mono">HH.MM-HH.MM</span> · Bawaan normal: Senin–Kamis 09.00–20.00, Jumat–Minggu 08.00–21.00.
+                  </p>
                   <button
                     type="submit"
                     disabled={!bisaUbah || sibukJam}
-                    className="tombol-utama h-11 px-4 text-[0.8125rem] disabled:opacity-45"
+                    className="tombol-utama h-11 w-full rounded-[0.625rem] px-4 text-[0.875rem] disabled:opacity-45"
                   >
                     {sibukJam ? "Menyimpan…" : "Simpan jam buka"}
                   </button>
                 </form>
 
-                {/*
-                  Catatan ini HANYA muncul bila nilai tersimpan tidak
-                  terbaca. Tanpa ini, pemilik yang salah ketik melihat jam
-                  lama tetap berlaku dan menyimpulkan aplikasinya rusak.
-                */}
-                {jam.catatan && (
-                  <p className="mt-2 rounded-[0.5rem] bg-sela-600/10 p-2 text-[0.75rem] font-semibold leading-snug text-sela-800">
-                    {jam.catatan}
-                  </p>
-                )}
-
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => simpanJam(jam.contoh24Jam)}
-                    disabled={!bisaUbah || sibukJam || jam.buka24Jam}
-                    className="tombol-utama h-11 px-3 text-[0.8125rem] disabled:opacity-45 sm:h-10"
-                  >
-                    Buka 24 jam
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => simpanJam("09.00-20.00,08.00-21.00")}
-                    disabled={!bisaUbah || sibukJam}
-                    className="h-11 rounded-[0.625rem] border border-bersih-200 px-3 text-[0.8125rem] font-bold text-tinta-700 disabled:opacity-45 sm:h-10"
-                  >
-                    Kembali ke jam normal
-                  </button>
-                </div>
-
                 {pesanJam && (
                   <p
                     role="status"
-                    className="mt-2 text-[0.75rem] font-semibold leading-snug text-tinta-700"
+                    className="mt-3 text-[0.75rem] font-semibold leading-snug text-forest-800"
                   >
                     {pesanJam}
                   </p>
                 )}
-
-                <p className="mt-3 text-[0.6875rem] leading-relaxed text-tinta-500">
-                  Jam normal: Senin–Kamis 09.00–20.00, Jumat–Minggu 08.00–21.00.
-                  Perubahan berlaku langsung untuk pesanan berikutnya — tidak
-                  perlu deploy, dan tamu yang sedang memesan tidak terputus.
-                </p>
               </>
             )}
-          </div>
-
-          <p className="mt-3 text-[0.6875rem] leading-relaxed text-tinta-500">
-            Nilai disimpan di tabel <code className="font-mono">pengaturan</code> baris{" "}
-            <code className="font-mono">jam_mingguan</code>. Formatnya{" "}
-            <code className="font-mono">HH.MM-HH.MM,HH.MM-HH.MM</code> — sisi pertama
-            Senin–Kamis, sisi kedua Jumat–Minggu.
-          </p>
+          </section>
         </div>
       )}
 
@@ -1601,7 +1610,7 @@ function FormHalamanMenu({
     : null;
 
   return (
-    <div className="mx-auto max-w-2xl p-4 sm:p-6">
+    <div className="mx-auto max-w-5xl p-4 sm:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
@@ -1612,309 +1621,332 @@ function FormHalamanMenu({
         </button>
       </div>
 
-      <div className="rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-4 shadow-[0_1px_2px_rgba(22,19,15,0.04)] sm:p-6">
-        <h2 className="text-[1.25rem] font-extrabold tracking-tight text-tinta-900">
+      <div className="mb-5">
+        <h2 className="text-[1.25rem] font-extrabold tracking-[-0.02em] text-tinta-900">
           {menu ? `Edit menu · ${menu.nama}` : "Tambah menu baru"}
         </h2>
         <p className="mt-1 text-[0.8125rem] leading-snug text-tinta-500">
           {menu
             ? "Perbarui detail menu, harga jual, atau varian. Perubahan harga hanya berlaku untuk pesanan baru."
-            : "Pilih resep yang sudah dibuat, lalu isi nama dan deskripsi menu. Stok dikelola pada bahan baku."}
+            : "Pilih resep yang sudah dibuat, lalu lengkapi nama dan deskripsi menu. Stok dikelola pada bahan baku."}
         </p>
+      </div>
 
-        {!menu && (
-          <div className="mt-3 rounded-[0.625rem] border border-bersih-200 bg-bersih-50 p-3">
-            {resepList.length === 0 ? (
-              <div>
-                <p className="text-[0.8125rem] font-bold text-sela-800">Belum ada resep tersedia</p>
-                <p className="mt-0.5 text-[0.75rem] leading-snug text-tinta-600">
-                  Buat resep terlebih dahulu di tab Stok → Resep untuk menghitung HPP dan rekomendasi harga.
-                </p>
-                {onBuatResepDulu && (
-                  <button
-                    type="button"
-                    onClick={onBuatResepDulu}
-                    className="tombol-utama mt-2.5 h-11 w-full text-[0.8125rem]"
+      <div className="grid gap-5 lg:grid-cols-[1.2fr_0.8fr]">
+        {/* Kolom kiri: informasi menu & varian */}
+        <div className="space-y-4">
+          <section className="rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-4 shadow-[0_1px_2px_rgba(22,19,15,0.04)] sm:p-5">
+            <h3 className="text-[0.9375rem] font-extrabold text-tinta-900">Informasi menu</h3>
+            <div className="mt-3 space-y-3">
+              <label className="block text-[0.75rem] font-bold text-tinta-700">
+                Nama menu <span className="text-sela-700">*</span>
+                <input
+                  value={nama}
+                  onChange={(e) => setNama(e.target.value)}
+                  maxLength={80}
+                  placeholder="Mis. Nasi Goreng Kebuli Spesial"
+                  className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 px-3 text-[0.9375rem] font-normal text-tinta-900 outline-none focus:border-forest-800 focus:bg-bersih-0"
+                />
+              </label>
+
+              <label className="block text-[0.75rem] font-bold text-tinta-700">
+                Deskripsi menu
+                <input
+                  value={deskripsi}
+                  onChange={(e) => setDeskripsi(e.target.value)}
+                  maxLength={240}
+                  placeholder="Jelaskan cita rasa atau porsi dalam satu kalimat"
+                  className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 px-3 text-[0.9375rem] font-normal text-tinta-900 outline-none focus:border-forest-800 focus:bg-bersih-0"
+                />
+              </label>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-[0.75rem] font-bold text-tinta-700">
+                  Kategori
+                  <select
+                    value={kategoriId}
+                    onChange={(e) => setKategoriId(e.target.value)}
+                    className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 pl-3 pr-9 text-[0.875rem] font-normal text-tinta-900 outline-none focus:border-forest-800 focus:bg-bersih-0"
                   >
-                    Buat resep dulu
-                  </button>
-                )}
-              </div>
-            ) : (
-              <>
-                <label className="block text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-700">
-                  Pilih resep <span className="text-sela-700">*</span>
+                    {kategori.map((k) => (
+                      <option key={k.id} value={k.id}>
+                        {k.nama}
+                      </option>
+                    ))}
+                  </select>
                 </label>
-                <select
-                  value={resepId}
-                  onChange={(e) => {
-                    const idBaru = e.target.value;
-                    const rLama = resepTerpilih;
-                    const rBaru = resepList.find((x) => String(x.id) === idBaru) ?? null;
-                    setResepId(idBaru);
-                    if (rBaru) {
-                      if (!nama.trim() || nama.trim() === rLama?.nama) setNama(rBaru.nama);
-                      setHarga(String(rBaru.harga_jual > 0 ? rBaru.harga_jual : rBaru.harga_rekomendasi));
-                    }
-                  }}
-                  className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-300 bg-bersih-0 pl-3 pr-9 text-[0.875rem] font-bold text-tinta-900 outline-none focus:border-forest-700"
-                >
-                  {resepList.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.nama} · HPP {rupiah(r.hpp)} · Rek {rupiah(r.harga_rekomendasi)}
-                    </option>
-                  ))}
-                </select>
-                {resepTerpilih && (
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[0.75rem]">
-                    <div className="text-tinta-700">
-                      <span className="font-semibold">HPP {rupiah(resepTerpilih.hpp)}</span>
-                      <span className="mx-1.5 text-tinta-500">·</span>
-                      <span className="font-bold text-sela-800">
-                        Rekomendasi ({MARKUP_REKOMENDASI_HARGA}×): {rupiah(resepTerpilih.harga_rekomendasi)}
+
+                <label className="block text-[0.75rem] font-bold text-tinta-700">
+                  URL foto produk
+                  <input
+                    type="url"
+                    value={fotoUrl}
+                    onChange={(e) => setFotoUrl(e.target.value)}
+                    maxLength={400}
+                    placeholder="https://…"
+                    className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 px-3 text-[0.875rem] font-normal text-tinta-900 outline-none focus:border-forest-800 focus:bg-bersih-0"
+                  />
+                </label>
+              </div>
+              <p className="text-[0.6875rem] leading-snug text-tinta-500">
+                Tautan gambar publik (JPG, PNG, atau WebP). Kosongkan jika belum ada foto.
+              </p>
+
+              <label className="flex cursor-pointer items-center gap-2.5 rounded-[0.625rem] border border-bersih-200 bg-bersih-50 p-3">
+                <input
+                  type="checkbox"
+                  checked={rekomendasi}
+                  onChange={(e) => setRekomendasi(e.target.checked)}
+                  className="size-4 accent-[var(--color-aksi-500)]"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[0.8125rem] font-bold text-tinta-900">
+                    Tampilkan sebagai rekomendasi
+                  </span>
+                  <span className="block text-[0.75rem] leading-snug text-tinta-500">
+                    Muncul paling atas di kategorinya dengan lencana bintang.
+                  </span>
+                </span>
+              </label>
+            </div>
+          </section>
+
+          <section className="rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-4 shadow-[0_1px_2px_rgba(22,19,15,0.04)] sm:p-5">
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 className="text-[0.9375rem] font-extrabold text-tinta-900">Pilihan / varian</h3>
+              <span className="text-[0.75rem] tabular-nums text-tinta-500">
+                {pilihanBersih.length}/12
+              </span>
+            </div>
+
+            {pilihan.length === 0 ? (
+              <p className="mt-1.5 text-[0.8125rem] leading-snug text-tinta-500">
+                Tanpa pilihan. Pelanggan langsung memasukkan menu ini ke keranjang.
+              </p>
+            ) : (
+              <ul className="mt-3 space-y-2">
+                {pilihan.map((p, i) => (
+                  <li key={i} className="flex items-center gap-1.5">
+                    <input
+                      value={p.nama}
+                      onChange={(e) =>
+                        setPilihan((d) => d.map((x, j) => (j === i ? { ...x, nama: e.target.value } : x)))
+                      }
+                      maxLength={80}
+                      placeholder="Nama pilihan"
+                      aria-label={`Nama pilihan ${i + 1}`}
+                      className="h-11 min-w-0 flex-1 rounded-[0.5rem] border border-bersih-200 bg-bersih-50 px-3 text-[0.875rem] text-tinta-900 outline-none placeholder:text-tinta-500 focus:border-forest-800 focus:bg-bersih-0"
+                    />
+                    <div className="relative w-[6.5rem] shrink-0">
+                      <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[0.6875rem] text-tinta-500">
+                        +Rp
                       </span>
+                      <input
+                        value={p.tambah}
+                        onChange={(e) =>
+                          setPilihan((d) =>
+                            d.map((x, j) =>
+                              j === i ? { ...x, tambah: e.target.value.replace(/\D/g, "") } : x
+                            )
+                          )
+                        }
+                        inputMode="numeric"
+                        placeholder="0"
+                        aria-label={`Tambahan harga pilihan ${i + 1}`}
+                        className="h-11 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-50 pl-9 pr-2.5 text-right text-[0.875rem] font-bold tabular-nums text-tinta-900 outline-none placeholder:text-tinta-500 focus:border-forest-800 focus:bg-bersih-0"
+                      />
                     </div>
-                    {resepTerpilih.harga_rekomendasi > 0 && angka !== resepTerpilih.harga_rekomendasi && (
+                    <button
+                      type="button"
+                      onClick={() => setPilihan((d) => d.filter((_, j) => j !== i))}
+                      aria-label={`Hapus pilihan ${p.nama || i + 1}`}
+                      className="grid size-11 shrink-0 place-items-center rounded-[0.5rem] text-tinta-500 transition hover:bg-sela-50 hover:text-sela-800"
+                    >
+                      <IkonHapus className="size-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {namaPilihanGanda && (
+              <p className="mt-2 text-[0.75rem] font-semibold text-sela-800">
+                Ada nama pilihan yang sama. Samakan ejaannya atau hapus salah satu.
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={() =>
+                setPilihan((d) => (d.length >= 12 ? d : [...d, { nama: "", tambah: "" }]))
+              }
+              disabled={pilihan.length >= 12}
+              className="mt-3 flex h-10 items-center gap-1.5 rounded-[0.5rem] border border-dashed border-bersih-300 px-3 text-[0.8125rem] font-bold text-tinta-700 hover:bg-bersih-50 disabled:opacity-40"
+            >
+              <IkonTambah className="size-3.5" />
+              Tambah pilihan
+            </button>
+
+            <p className="mt-2 text-[0.75rem] leading-snug text-tinta-500">
+              {pilihanBersih.length > 0
+                ? "Pelanggan wajib memilih satu varian saat memesan."
+                : "Tambahkan pilihan bila ada opsi saus, level pedas, atau ukuran."}
+            </p>
+          </section>
+        </div>
+
+        {/* Kolom kanan: resep, HPP, harga jual & simpan */}
+        <div className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+          <section className="rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-4 shadow-[0_1px_2px_rgba(22,19,15,0.04)] sm:p-5">
+            <h3 className="text-[0.9375rem] font-extrabold text-tinta-900">
+              {menu ? "Harga & kemasan" : "Resep & harga jual"}
+            </h3>
+
+            {!menu && (
+              <div className="mt-3 rounded-[0.625rem] border border-bersih-200 bg-bersih-50 p-3">
+                {resepList.length === 0 ? (
+                  <div>
+                    <p className="text-[0.8125rem] font-bold text-sela-800">Belum ada resep tersedia</p>
+                    <p className="mt-0.5 text-[0.75rem] leading-snug text-tinta-600">
+                      Buat resep terlebih dahulu di tab Stok → Resep untuk menghitung HPP dan rekomendasi harga.
+                    </p>
+                    {onBuatResepDulu && (
                       <button
                         type="button"
-                        onClick={() => setHarga(String(resepTerpilih.harga_rekomendasi))}
-                        className="h-9 rounded-[0.5rem] border border-sela-700/30 bg-bersih-0 px-2.5 text-[0.6875rem] font-bold text-sela-800 hover:bg-sela-100"
+                        onClick={onBuatResepDulu}
+                        className="tombol-utama mt-2.5 h-11 w-full text-[0.8125rem]"
                       >
-                        Pakai rekomendasi
+                        Buat resep dulu
                       </button>
                     )}
                   </div>
+                ) : (
+                  <>
+                    <label className="block text-[0.75rem] font-bold text-tinta-700">
+                      Pilih resep <span className="text-sela-700">*</span>
+                    </label>
+                    <select
+                      value={resepId}
+                      onChange={(e) => {
+                        const idBaru = e.target.value;
+                        const rLama = resepTerpilih;
+                        const rBaru = resepList.find((x) => String(x.id) === idBaru) ?? null;
+                        setResepId(idBaru);
+                        if (rBaru) {
+                          if (!nama.trim() || nama.trim() === rLama?.nama) setNama(rBaru.nama);
+                          setHarga(String(rBaru.harga_jual > 0 ? rBaru.harga_jual : rBaru.harga_rekomendasi));
+                        }
+                      }}
+                      className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-300 bg-bersih-0 pl-3 pr-9 text-[0.875rem] font-bold text-tinta-900 outline-none focus:border-forest-800"
+                    >
+                      {resepList.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.nama} · HPP {rupiah(r.hpp)} · Rek {rupiah(r.harga_rekomendasi)}
+                        </option>
+                      ))}
+                    </select>
+                    {resepTerpilih && (
+                      <div className="mt-2.5 space-y-2 text-[0.75rem]">
+                        <div className="flex items-center justify-between text-tinta-700">
+                          <span>HPP per porsi</span>
+                          <span className="font-bold tabular-nums text-tinta-900">{rupiah(resepTerpilih.hpp)}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-sela-800">
+                          <span>Rekomendasi ({MARKUP_REKOMENDASI_HARGA}×)</span>
+                          <span className="font-extrabold tabular-nums">{rupiah(resepTerpilih.harga_rekomendasi)}</span>
+                        </div>
+                        {resepTerpilih.harga_rekomendasi > 0 && angka !== resepTerpilih.harga_rekomendasi && (
+                          <button
+                            type="button"
+                            onClick={() => setHarga(String(resepTerpilih.harga_rekomendasi))}
+                            className="h-9 w-full rounded-[0.5rem] border border-sela-700/30 bg-bersih-0 px-2.5 text-[0.75rem] font-bold text-sela-800 hover:bg-sela-100"
+                          >
+                            Pakai rekomendasi
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </>
                 )}
-              </>
+              </div>
             )}
-          </div>
-        )}
 
-        <label className="mt-3 block text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
-          Nama menu <span className="text-sela-700">*</span>
-        </label>
-        <input
-          value={nama}
-          onChange={(e) => setNama(e.target.value)}
-          maxLength={80}
-          placeholder="Mis. Nasi Goreng Kebuli Spesial"
-          className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-100 px-3 text-[0.9375rem] text-tinta-900 outline-none focus:border-forest-700"
-        />
+            <div className="mt-3 space-y-3">
+              <label className="block text-[0.75rem] font-bold text-tinta-700">
+                Harga jual <span className="text-sela-700">*</span>
+                <input
+                  value={harga}
+                  onChange={(e) => setHarga(e.target.value.replace(/\D/g, ""))}
+                  inputMode="numeric"
+                  className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 px-3 text-[1rem] font-extrabold tabular-nums text-tinta-900 outline-none focus:border-forest-800 focus:bg-bersih-0"
+                />
+              </label>
 
-        <label className="mt-2.5 block text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
-          Deskripsi menu
-        </label>
-        <input
-          value={deskripsi}
-          onChange={(e) => setDeskripsi(e.target.value)}
-          maxLength={240}
-          placeholder="Jelaskan cita rasa atau porsi dalam satu kalimat"
-          className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-100 px-3 text-[0.9375rem] text-tinta-900 outline-none focus:border-forest-700"
-        />
+              <div className="flex items-center justify-between rounded-[0.5rem] bg-bersih-50 px-3 py-2 text-[0.75rem]">
+                <span className="font-semibold text-tinta-500">Tampil di menu</span>
+                <span className="font-extrabold tabular-nums text-forest-900">{rupiah(angka)}</span>
+              </div>
 
-        <label className="mt-2.5 block text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
-          URL foto produk
-        </label>
-        <input
-          type="url"
-          value={fotoUrl}
-          onChange={(e) => setFotoUrl(e.target.value)}
-          maxLength={400}
-          placeholder="https://…"
-          className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-100 px-3 text-[0.875rem] text-tinta-900 outline-none focus:border-forest-700"
-        />
-        <p className="mt-1 text-[0.6875rem] leading-snug text-tinta-500">
-          Tautan gambar publik (JPG, PNG, atau WebP). Kosongkan jika belum ada foto.
-        </p>
-
-        <div className="mt-2.5 grid grid-cols-2 gap-2">
-          <div>
-            <label className="block text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
-              Harga jual (editable)
-            </label>
-            <input
-              value={harga}
-              onChange={(e) => setHarga(e.target.value.replace(/\D/g, ""))}
-              inputMode="numeric"
-              className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-100 px-3 text-[0.9375rem] font-bold tabular-nums text-tinta-900 outline-none focus:border-forest-700"
-            />
-            <p className="mt-0.5 text-[0.6875rem] text-tinta-500">
-              {rupiah(angka)}
-              {marginBaru !== null && foodCostBaru !== null ? ` · Margin ${marginBaru}% (FC ${foodCostBaru}%)` : ""}
-            </p>
-          </div>
-          <div>
-            <label className="block text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
-              Kategori
-            </label>
-            <select
-              value={kategoriId}
-              onChange={(e) => setKategoriId(e.target.value)}
-              className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-100 pl-3 pr-9 text-[0.9375rem] text-tinta-900 outline-none focus:border-forest-700"
-            >
-              {kategori.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.nama}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {menu && (
-          <>
-            <label className="mt-2.5 block text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
-              Biaya kemasan per porsi
-            </label>
-            <input
-              value={biayaKemasan}
-              onChange={(e) => setBiayaKemasan(e.target.value.replace(/\D/g, ""))}
-              inputMode="numeric"
-              placeholder="0"
-              className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-100 px-3 text-[0.9375rem] font-bold tabular-nums text-tinta-900 outline-none focus:border-forest-700"
-            />
-            <p className="mt-0.5 text-[0.6875rem] text-tinta-500">{rupiah(angkaKemasan)} · isi 0 jika tidak ada.</p>
-          </>
-        )}
-
-        {/* ── Pilihan / add-on ─────────────────────────────────────────
-            Satu pilihan per item (keputusan pemilik). Kalau daftar kosong,
-            pelanggan tidak ditanya apa pun; kalau berisi, pelanggan WAJIB
-            memilih satu — jadi menambah opsi berarti menambah satu langkah
-            pemesanan. Kalimat penjelas di bawah ini menyatakan akibat itu
-            terang-terangan supaya tidak ada yang mengira ini "opsional". */}
-        <div className="mt-3 rounded-[0.625rem] bg-bersih-50 p-2.5">
-          <div className="flex items-baseline justify-between gap-2">
-            <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-tinta-500">
-              Pilihan / add-on
-            </p>
-            <span className="text-[0.6875rem] tabular-nums text-tinta-500">
-              {pilihanBersih.length}/{12}
-            </span>
-          </div>
-
-          {pilihan.length === 0 ? (
-            <p className="mt-1 text-[0.8125rem] leading-snug text-tinta-500">
-              Tanpa pilihan. Pelanggan langsung memasukkan menu ini ke keranjang.
-            </p>
-          ) : (
-            <ul className="mt-1.5 space-y-1.5">
-              {pilihan.map((p, i) => (
-                <li key={i} className="flex items-center gap-1.5">
-                  <input
-                    value={p.nama}
-                    onChange={(e) =>
-                      setPilihan((d) => d.map((x, j) => (j === i ? { ...x, nama: e.target.value } : x)))
-                    }
-                    maxLength={80}
-                    placeholder="Nama pilihan"
-                    aria-label={`Nama pilihan ${i + 1}`}
-                    className="h-11 min-w-0 flex-1 rounded-[0.5rem] border border-bersih-200 bg-bersih-0 px-2.5 text-[0.9375rem] sm:h-10 text-tinta-900 outline-none placeholder:text-tinta-500 focus:border-tinta-700"
-                  />
-                  <div className="relative w-[6.5rem] shrink-0">
-                    <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[0.6875rem] text-tinta-500">
-                      +Rp
-                    </span>
-                    <input
-                      value={p.tambah}
-                      onChange={(e) =>
-                        setPilihan((d) =>
-                          d.map((x, j) =>
-                            j === i ? { ...x, tambah: e.target.value.replace(/\D/g, "") } : x
-                          )
-                        )
-                      }
-                      inputMode="numeric"
-                      placeholder="0"
-                      aria-label={`Tambahan harga pilihan ${i + 1}`}
-                      className="h-11 w-full rounded-[0.5rem] border border-bersih-200 bg-bersih-0 pl-9 pr-2.5 text-right text-[0.9375rem] sm:h-10 font-bold tabular-nums text-tinta-900 outline-none placeholder:text-tinta-500 focus:border-tinta-700"
-                    />
+              {marginBaru !== null && foodCostBaru !== null && (
+                <div className="grid grid-cols-2 gap-2 text-center">
+                  <div className="rounded-[0.5rem] bg-daun-100/70 px-2.5 py-2">
+                    <p className="text-[0.6875rem] font-semibold text-forest-700">Margin kotor</p>
+                    <p className="text-[0.9375rem] font-extrabold tabular-nums text-forest-900">{marginBaru}%</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setPilihan((d) => d.filter((_, j) => j !== i))}
-                    aria-label={`Hapus pilihan ${p.nama || i + 1}`}
-                    className="grid size-11 shrink-0 place-items-center rounded-[0.5rem] text-tinta-500 transition active:bg-sela-50 active:text-sela-800 sm:size-10"
-                  >
-                    <IkonHapus className="size-4" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+                  <div className="rounded-[0.5rem] bg-bersih-50 px-2.5 py-2">
+                    <p className="text-[0.6875rem] font-semibold text-tinta-500">Food cost</p>
+                    <p className="text-[0.9375rem] font-extrabold tabular-nums text-tinta-900">{foodCostBaru}%</p>
+                  </div>
+                </div>
+              )}
 
-          {namaPilihanGanda && (
-            <p className="mt-1.5 text-[0.75rem] font-semibold text-sela-800">
-              Ada nama pilihan yang sama. Samakan ejaannya atau hapus salah satu.
-            </p>
-          )}
+              {menu && (
+                <label className="block text-[0.75rem] font-bold text-tinta-700">
+                  Biaya kemasan per porsi
+                  <input
+                    value={biayaKemasan}
+                    onChange={(e) => setBiayaKemasan(e.target.value.replace(/\D/g, ""))}
+                    inputMode="numeric"
+                    placeholder="0"
+                    className="mt-1 h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-50 px-3 text-[0.9375rem] font-bold tabular-nums text-tinta-900 outline-none focus:border-forest-800 focus:bg-bersih-0"
+                  />
+                  <span className="mt-1 block text-[0.6875rem] font-normal text-tinta-500">
+                    {rupiah(angkaKemasan)} · isi 0 jika tidak ada.
+                  </span>
+                </label>
+              )}
+            </div>
 
-          <button
-            type="button"
-            onClick={() =>
-              setPilihan((d) => (d.length >= 12 ? d : [...d, { nama: "", tambah: "" }]))
-            }
-            disabled={pilihan.length >= 12}
-            className="mt-2 flex h-11 items-center gap-1 rounded-[0.5rem] border border-dashed border-bersih-300 px-2.5 text-[0.8125rem] font-bold text-tinta-700 disabled:opacity-40 sm:h-10"
-          >
-            <IkonTambah className="size-3.5" />
-            Tambah pilihan
-          </button>
-
-          <p className="mt-1.5 text-[0.75rem] leading-snug text-tinta-500">
-            {pilihanBersih.length > 0
-              ? "Pelanggan wajib memilih satu. Tambahan harga ditambahkan ke harga satuan saat dipesan."
-              : "Isi minimal satu pilihan agar pelanggan ditanya saus/sambal/rasa."}
-          </p>
-        </div>
-
-        {/* Rekomendasi juga bisa diatur dari dialog, supaya admin yang sudah
-            membuka satu menu tidak perlu menutupnya untuk menandai bintang. */}
-        <label className="mt-3 flex cursor-pointer items-center gap-2.5 rounded-[0.625rem] bg-bersih-50 p-2.5">
-          <input
-            type="checkbox"
-            checked={rekomendasi}
-            onChange={(e) => setRekomendasi(e.target.checked)}
-            className="size-4 accent-[var(--color-aksi-500)]"
-          />
-          <span className="min-w-0 flex-1">
-            <span className="block text-[0.8125rem] font-bold text-tinta-900">
-              Tampilkan sebagai rekomendasi
-            </span>
-            <span className="block text-[0.75rem] leading-snug text-tinta-500">
-              Muncul paling atas di kategorinya dengan lencana bintang.
-            </span>
-          </span>
-        </label>
-
-        <div className="mt-4 flex gap-2">
-          <button
-            type="button"
-            onClick={onTutup}
-            className="h-11 flex-1 rounded-[0.625rem] border border-bersih-200 text-[0.9375rem] font-bold text-tinta-700"
-          >
-            Batal
-          </button>
-          <button
-            type="button"
-            disabled={!sah || sibuk}
-            onClick={() =>
-              onSimpan({
-                resep_id: resepTerpilih?.id ?? undefined,
-                nama: nama.trim(),
-                deskripsi: deskripsi.trim(),
-                foto_url: fotoUrl.trim() || null,
-                harga: angka,
-                kategori_id: kategoriId ? Number(kategoriId) : null,
-                biaya_kemasan: menu ? angkaKemasan : (resepTerpilih?.biaya_kemasan ?? 0),
-                pilihan: pilihanBersih,
-                rekomendasi,
-              })
-            }
-            className="tombol-utama h-11 flex-1 text-[0.9375rem]"
-          >
-            {sibuk ? "Menyimpan…" : menu ? "Simpan perubahan" : "Terbitkan menu"}
-          </button>
+            <div className="mt-4 flex flex-col gap-2 border-t border-bersih-200 pt-4">
+              <button
+                type="button"
+                disabled={!sah || sibuk}
+                onClick={() =>
+                  onSimpan({
+                    resep_id: resepTerpilih?.id ?? undefined,
+                    nama: nama.trim(),
+                    deskripsi: deskripsi.trim(),
+                    foto_url: fotoUrl.trim() || null,
+                    harga: angka,
+                    kategori_id: kategoriId ? Number(kategoriId) : null,
+                    biaya_kemasan: menu ? angkaKemasan : (resepTerpilih?.biaya_kemasan ?? 0),
+                    pilihan: pilihanBersih,
+                    rekomendasi,
+                  })
+                }
+                className="tombol-utama h-11 w-full rounded-[0.625rem] text-[0.9375rem]"
+              >
+                {sibuk ? "Menyimpan…" : menu ? "Simpan perubahan" : "Terbitkan menu"}
+              </button>
+              <button
+                type="button"
+                onClick={onTutup}
+                className="h-11 w-full rounded-[0.625rem] border border-bersih-200 bg-bersih-0 text-[0.875rem] font-bold text-tinta-700 transition hover:bg-bersih-100"
+              >
+                Batal
+              </button>
+            </div>
+          </section>
         </div>
       </div>
     </div>
