@@ -218,6 +218,7 @@ export function PortalPelanggan({
     total: number;
   } | null>(null);
   const [membuatInvoice, setMembuatInvoice] = useState(false);
+  const [mengalihkanPembayaran, setMengalihkanPembayaran] = useState(false);
   /** Pesanan yang baru dibuat dengan metode "Bayar di Kasir". */
   const [pesananDiKasir, setPesananDiKasir] = useState<{
     id: number;
@@ -619,40 +620,45 @@ export function PortalPelanggan({
         return;
       }
 
-      setKeranjang([]);
-      setBukaKeranjang(false);
-      setLangkah("keranjang");
-
-      /*
-        Pesanan tersimpan, tetapi BELUM dibayar. Yang ditampilkan bukan
-        "berhasil" — melainkan layar pembayaran. Kalau kasir menerima
-        pesanan yang belum lunas, dapur memasak makanan yang belum tentu
-        dibayar; itu keputusan pemilik dan dijaga di server, bukan di sini.
-      */
       const total = Number(j?.tagihan?.total ?? 0);
       const dibuat = {
         id: Number(j?.pesanan?.id ?? 0),
         nomor: String(j?.pesanan?.nomor ?? ""),
         total,
       };
+      const lanjutBayarOnline = metode === "online";
+
+      if (lanjutBayarOnline && dibuat.id > 0) {
+        setMengalihkanPembayaran(true);
+        setPesananDiKasir(null);
+        setGalatBayar("");
+        const okRedirect = await bayarOnline(dibuat.id);
+        setKeranjang([]);
+        setBukaKeranjang(false);
+        setLangkah("keranjang");
+        setMetode(null);
+        if (!okRedirect) {
+          setMengalihkanPembayaran(false);
+          setMenungguBayar(dibuat);
+          const ulang = await fetch(`/api/order/pesanan?sesi=${encodeURIComponent(sesi)}`, {
+            cache: "no-store",
+          });
+          const uj = await ulang.json();
+          if (Array.isArray(uj.pesanan)) setPesananSaya(uj.pesanan);
+        }
+        return;
+      }
+
+      setKeranjang([]);
+      setBukaKeranjang(false);
+      setLangkah("keranjang");
 
       /*
-        Dua jalan setelah pesanan tersimpan:
-
-        · "Bayar Sekarang" → layar pembayaran, lalu tamu dibawa ke DOKU.
-        · "Bayar di Kasir"  → TIDAK ada layar pembayaran. Pesanan sudah
-          masuk dan tamu boleh langsung duduk. Memaksakan layar bayar di
-          sini akan membuat tamu yang sudah memilih kasir mengira ia harus
-          membayar di ponsel.
+        "Bayar di Kasir" → TIDAK ada layar pembayaran. Pesanan sudah
+        masuk dan tamu boleh langsung duduk.
       */
-      if (metode === "kasir") {
-        setMenungguBayar(null);
-        setPesananDiKasir(dibuat);
-      } else {
-        setPesananDiKasir(null);
-        setMenungguBayar(dibuat);
-      }
-      const lanjutBayarOnline = metode === "online";
+      setMenungguBayar(null);
+      setPesananDiKasir(dibuat);
       setMetode(null);
       setGalatBayar("");
       const ulang = await fetch(`/api/order/pesanan?sesi=${encodeURIComponent(sesi)}`, {
@@ -660,10 +666,8 @@ export function PortalPelanggan({
       });
       const uj = await ulang.json();
       if (Array.isArray(uj.pesanan)) setPesananSaya(uj.pesanan);
-      if (lanjutBayarOnline && dibuat.id > 0) {
-        await bayarOnline(dibuat.id);
-      }
     } catch {
+      setMengalihkanPembayaran(false);
       setPesanGalat(
         "Koneksi terputus. Pesanan belum terkirim dan keranjang tetap tersimpan. Coba lagi."
       );
@@ -679,10 +683,11 @@ export function PortalPelanggan({
    * ada dan tamu masih bisa membayar tunai di kasir — menghapusnya akan
    * membuat data yang sudah diisi hilang karena gangguan pihak ketiga.
    */
-  async function bayarOnline(pesananIdTarget?: number) {
+  async function bayarOnline(pesananIdTarget?: number): Promise<boolean> {
     const idTarget = pesananIdTarget ?? menungguBayar?.id;
-    if (!idTarget || membuatInvoice) return;
+    if (!idTarget || membuatInvoice) return false;
     setMembuatInvoice(true);
+    setMengalihkanPembayaran(true);
     setGalatBayar("");
 
     try {
@@ -694,15 +699,19 @@ export function PortalPelanggan({
       const j = await res.json();
 
       if (!res.ok) {
+        setMengalihkanPembayaran(false);
         setGalatBayar(j.pesan ?? "Pembayaran online tidak bisa dimulai.");
-        return;
+        return false;
       }
 
       // `assign`, bukan `location.href` di state React: ini pindah ke
       // domain lain (halaman DOKU), jadi tidak ada yang perlu dirender.
       window.location.assign(j.url);
+      return true;
     } catch {
+      setMengalihkanPembayaran(false);
       setGalatBayar("Koneksi terputus. Coba lagi, atau bayar tunai di kasir.");
+      return false;
     } finally {
       setMembuatInvoice(false);
     }
@@ -1870,6 +1879,27 @@ export function PortalPelanggan({
               )}
             </div>
           </main>
+        </div>
+      )}
+
+      {mengalihkanPembayaran && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed inset-0 z-[70] grid place-items-center bg-cream-50/95 px-6 text-center backdrop-blur-sm"
+        >
+          <div className="max-w-xs space-y-3">
+            <div
+              className="mx-auto size-10 animate-spin rounded-full border-3 border-bersih-200 border-t-forest-900"
+              aria-hidden="true"
+            />
+            <p className="text-[1rem] font-extrabold text-tinta-900">
+              Menyiapkan halaman pembayaran…
+            </p>
+            <p className="text-[0.8125rem] leading-snug text-tinta-500">
+              Anda sedang diarahkan ke halaman DOKU Checkout. Mohon tunggu sebentar.
+            </p>
+          </div>
         </div>
       )}
 
