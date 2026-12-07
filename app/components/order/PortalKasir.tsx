@@ -875,7 +875,7 @@ export function PortalKasir() {
       */}
       <div
         className={[
-          "flex shrink-0 divide-x divide-bersih-200 border-b border-bersih-200 bg-bersih-0",
+          "grid shrink-0 grid-cols-2 gap-2 px-3 pt-3 sm:grid-cols-4 sm:px-4",
           layar === "antrean" ? "" : "hidden",
         ].join(" ")}
       >
@@ -913,9 +913,15 @@ export function PortalKasir() {
             key={k.kunci}
             type="button"
             onClick={() => setLayar(k.tujuan as typeof layar)}
-            className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5 px-3 py-2 text-left transition hover:bg-bersih-100 sm:px-4"
+            className={[
+              "flex min-h-14 min-w-0 flex-col justify-center gap-1 rounded-[0.75rem] border px-3.5 py-2.5 text-left transition",
+              k.aksen
+                ? "border-sela-200 bg-sela-50/70 hover:bg-sela-50"
+                : "border-bersih-200 bg-bersih-0 hover:bg-bersih-100/70",
+            ].join(" ")}
           >
-            <span className="truncate text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-tinta-500">
+            <span className="flex items-center gap-1.5 truncate text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-tinta-500">
+              {k.aksen && <span className="size-1.5 shrink-0 rounded-full bg-sela-700" aria-hidden="true" />}
               {k.label}
             </span>
             <span
@@ -942,64 +948,42 @@ export function PortalKasir() {
         <section
           id="belum-dibayar"
           aria-labelledby="menunggu-bayar"
-          className="border-b border-sela-200/70 bg-sela-50/60 px-3 py-3 sm:px-4"
+          className="mx-3 mt-3 rounded-[0.875rem] border border-sela-200 bg-sela-50/60 p-3 sm:mx-4 sm:p-4"
         >
-          <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="mb-2.5 flex items-center justify-between gap-2">
             <h2
               id="menunggu-bayar"
-              className="flex items-center gap-2 text-[0.8125rem] font-extrabold uppercase tracking-[0.12em] text-sela-800"
+              className="flex items-center gap-2 text-[0.8125rem] font-extrabold uppercase tracking-[0.1em] text-sela-800"
             >
-              {/*
-                Ikon, bukan hanya teks: panel ini adalah SATU-SATUNYA yang
-                menuntut tindakan kasir sekarang juga. Di antara panel
-                berwarna krem, satu penanda oranye membuat mata berhenti
-                di sini lebih dulu.
-              */}
               <IkonBill className="size-4" />
               Belum dibayar
               <span className="rounded-full bg-sela-700 px-2 py-0.5 text-[0.6875rem] font-bold tabular-nums text-white">
                 {menungguBayar.length}
               </span>
             </h2>
-            <p className="hidden text-[0.6875rem] font-semibold text-sela-800/70 sm:block">
+            <p className="hidden text-[0.75rem] font-medium text-sela-800/80 sm:block">
               Tamu menunggu ditagih
             </p>
           </div>
 
-          {/*
-            ── GRID TIGA, BUKAN BARIS GESER ──────────────────────────────
-
-            Sebelumnya `overflow-x-auto` + `min-w-[15rem]`: di tablet hanya
-            dua kartu terlihat dan sisanya di luar layar. Kasir harus
-            menggeser untuk tahu berapa tamu yang menunggu dibayar — di
-            panel yang justru paling mendesak.
-
-            Sekarang semua kartu terlihat tanpa digeser, dengan jumlah
-            kolom mengikuti lebar yang tersedia. Isi kartu dipadatkan
-            supaya tiga kolom tetap terbaca: total tagihan dan meja adalah
-            dua hal yang dicari mata, sisanya pelengkap.
-          */}
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+          <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {menungguBayar.map((p) => {
               const sisa = sisaWaktu(p.kedaluwarsa_at);
               const online = p.metode_bayar === "online";
               return (
                 <li
                   key={p.id}
-                  className="flex flex-col overflow-hidden rounded-[0.75rem] border border-sela-200 bg-bersih-0 shadow-[0_1px_3px_rgb(22_19_15/0.06)]"
+                  className="flex flex-col rounded-[0.75rem] border border-sela-200/80 bg-bersih-0 p-3 shadow-[0_1px_3px_rgb(22_19_15/0.05)]"
                 >
-                  {/* Pita atas: meja + sisa waktu. Yang paling mendesak
-                      (waktu) diberi warna sendiri supaya terlihat tanpa
-                      membaca angka. */}
-                  <div className="flex items-center justify-between gap-1.5 border-b border-bersih-200 bg-cream-50 px-2.5 py-1.5">
-                    <span className="flex min-w-0 items-center gap-1 text-[0.8125rem] font-extrabold text-tinta-900">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-1.5 text-[0.8125rem] font-extrabold text-tinta-900">
                       <IkonMeja className="size-3.5 shrink-0 text-forest-700" />
                       <span className="truncate">Meja {p.meja_nomor}</span>
                     </span>
                     {sisa ? (
                       <span
                         className={[
-                          "shrink-0 rounded-full px-1.5 py-0.5 text-[0.6875rem] font-extrabold tabular-nums leading-none",
+                          "shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-extrabold tabular-nums leading-none",
                           sisa.mendesak
                             ? "bg-sela-700 text-white"
                             : "bg-sela-100 text-sela-800",
@@ -1014,18 +998,9 @@ export function PortalKasir() {
                     )}
                   </div>
 
-                  <div className="flex flex-1 flex-col gap-1 p-2.5">
-                    {/*
-                      TOTAL TAGIHAN sebagai angka terbesar di kartu. Ini
-                      nominal yang akan disebut kasir di depan tamu — dan
-                      satu-satunya alasan kartu ini ada.
-
-                      `break-words` + ukuran mengecil di layar sempit:
-                      "Rp1.234.500" pada tiga kolom 360px akan terpotong
-                      kalau dipaksa satu ukuran.
-                    */}
+                  <div className="mt-2.5 flex flex-1 flex-col gap-1">
                     {p.total !== null && p.total > 0 ? (
-                      <p className="whitespace-nowrap text-[1.0625rem] font-extrabold leading-none tabular-nums tracking-[-0.01em] text-forest-900 sm:text-[1.125rem]">
+                      <p className="whitespace-nowrap text-[1.125rem] font-extrabold leading-none tabular-nums tracking-[-0.01em] text-forest-900">
                         {rupiah(p.total)}
                       </p>
                     ) : (
@@ -1034,21 +1009,14 @@ export function PortalKasir() {
                       </p>
                     )}
 
-                    <p className="truncate text-[0.6875rem] leading-tight text-tinta-500">
+                    <p className="truncate text-[0.75rem] leading-snug text-tinta-500">
                       {p.nama_pemesan ?? "Tanpa nama"} · {p.total_item} item
                     </p>
 
-                    <p className="flex flex-wrap items-center gap-1">
-                      {/*
-                        Metode bayar: "online" berarti tamu sedang menunggu
-                        halaman pembayaran terbuka (tautannya bisa gagal),
-                        "kasir" berarti tamu memang menunggu ditagih. Kasir
-                        memperlakukan keduanya berbeda, jadi ini harus
-                        terbaca sebelum ia mendatangi meja.
-                      */}
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                       <span
                         className={[
-                          "rounded px-1.5 py-0.5 text-[0.6875rem] font-extrabold uppercase tracking-wider",
+                          "rounded-[0.375rem] px-2 py-0.5 text-[0.6875rem] font-bold",
                           online ? "bg-sela-100 text-sela-800" : "bg-daun-100 text-forest-700",
                         ].join(" ")}
                       >
@@ -1059,14 +1027,14 @@ export function PortalKasir() {
                           href={`https://wa.me/${p.no_wa.replace(/[^0-9]/g, "")}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex min-h-7 items-center rounded px-1.5 py-0.5 text-[0.6875rem] font-bold text-forest-700 underline decoration-dotted hover:bg-daun-100"
+                          className="inline-flex min-h-7 items-center rounded-[0.375rem] px-1.5 text-[0.6875rem] font-bold text-forest-700 underline decoration-dotted hover:bg-daun-100"
                         >
                           WA
                         </a>
                       )}
-                    </p>
+                    </div>
 
-                    <div className="mt-auto flex flex-col gap-1.5 pt-1.5">
+                    <div className="mt-auto flex flex-col gap-1.5 pt-2.5">
                       <button
                         type="button"
                         onClick={() => bayarTunai(p)}
@@ -1075,21 +1043,23 @@ export function PortalKasir() {
                       >
                         {memproses === p.id ? "Menyimpan…" : "Uang pas"}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => bukaPelunasan(p.meja_id)}
-                        disabled={memproses === p.id}
-                        className="tombol-tenang h-11 w-full text-[0.8125rem]"
-                      >
-                        Uang lebih
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setInvoiceId(p.id)}
-                        className="h-11 w-full rounded text-[0.75rem] font-bold text-tinta-700 transition hover:bg-bersih-100"
-                      >
-                        Lihat invoice
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => bukaPelunasan(p.meja_id)}
+                          disabled={memproses === p.id}
+                          className="tombol-tenang h-11 flex-1 text-[0.8125rem]"
+                        >
+                          Uang lebih
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setInvoiceId(p.id)}
+                          className="h-11 shrink-0 rounded-[0.5rem] border border-bersih-200 px-3 text-[0.75rem] font-bold text-tinta-700 transition hover:bg-bersih-100"
+                        >
+                          Invoice
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </li>
@@ -1169,12 +1139,12 @@ export function PortalKasir() {
               {antrean.map((p) => (
                 <li
                   key={p.id}
-                  className="flex flex-col overflow-hidden rounded-[0.875rem] border border-l-[3px] border-bersih-200 border-l-sela-700 bg-bersih-0 shadow-[0_1px_2px_rgb(22_19_15/0.04),0_8px_24px_-16px_rgb(22_19_15/0.25)]"
+                  className="flex flex-col overflow-hidden rounded-[0.875rem] border border-sela-200 bg-bersih-0 p-3.5 shadow-[0_1px_3px_rgb(22_19_15/0.05),0_10px_28px_-18px_rgb(22_19_15/0.22)]"
                 >
-                  <div className="px-3.5 pt-3">
+                  <div>
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
-                        <span className="shrink-0 rounded-[0.375rem] bg-sela-700 px-2 py-1 text-[0.6875rem] font-extrabold uppercase leading-none tracking-[0.1em] text-white">
+                        <span className="shrink-0 rounded-full bg-sela-700 px-2.5 py-1 text-[0.6875rem] font-extrabold uppercase leading-none tracking-[0.08em] text-white">
                           Baru
                         </span>
                         <p className="min-w-0 truncate text-[1.25rem] font-extrabold leading-none tracking-[-0.02em] text-forest-900">
@@ -1187,8 +1157,8 @@ export function PortalKasir() {
                       </span>
                     </div>
 
-                    <p className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem] leading-none text-tinta-700">
-                      <span className="inline-flex items-center gap-1 rounded-[0.375rem] bg-daun-100 px-2 py-1.5 font-extrabold leading-none text-forest-700">
+                    <p className="mt-2.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem] leading-none text-tinta-700">
+                      <span className="inline-flex items-center gap-1 rounded-[0.375rem] bg-daun-100 px-2 py-1 text-[0.75rem] font-extrabold leading-none text-forest-700">
                         <IkonMeja className="size-3.5" />
                         Meja {p.meja_nomor}
                       </span>
@@ -1211,11 +1181,11 @@ export function PortalKasir() {
                     </p>
                   </div>
 
-                  <div className="mx-3.5 mt-2.5 rounded-[0.625rem] bg-bersih-50 px-3 pb-2.5 pt-1">
-                    <ul className="divide-y divide-bersih-200">
+                  <div className="mt-3 border-y border-bersih-200/80 py-2">
+                    <ul className="space-y-2">
                       {p.items.map((i) => (
-                        <li key={i.id} className="flex items-start gap-2 py-2">
-                          <span className="mt-px grid size-6 shrink-0 place-items-center rounded-[0.25rem] bg-bersih-200 text-[0.6875rem] font-extrabold leading-none tabular-nums text-tinta-700">
+                        <li key={i.id} className="flex items-start gap-2">
+                          <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-[0.375rem] bg-bersih-100 text-[0.6875rem] font-extrabold leading-none tabular-nums text-tinta-700">
                             {i.jumlah}x
                           </span>
                           <div className="min-w-0 flex-1">
@@ -1237,7 +1207,7 @@ export function PortalKasir() {
                       ))}
                     </ul>
 
-                    <div className="mt-1 flex items-baseline justify-between gap-2 border-t border-bersih-200 pt-2">
+                    <div className="mt-2.5 flex items-baseline justify-between gap-2 pt-2">
                       <span className="text-[0.75rem] font-semibold text-tinta-500">Subtotal</span>
                       <span className="whitespace-nowrap text-[1.125rem] font-extrabold leading-none tabular-nums tracking-[-0.01em] text-sela-700">
                         {rupiah(p.items.reduce((n, i) => n + i.harga_satuan * i.jumlah, 0))}
@@ -1245,11 +1215,11 @@ export function PortalKasir() {
                     </div>
                   </div>
 
-                  <div className="mt-1 flex items-center justify-between gap-2 px-3.5 pb-3 pt-1">
+                  <div className="mt-auto flex items-center justify-between gap-2 pt-2.5">
                     <button
                       type="button"
                       onClick={() => setInvoiceId(p.id)}
-                      className="flex h-11 shrink-0 items-center gap-1.5 rounded-[0.375rem] px-1 text-[0.75rem] font-bold text-tinta-500 transition hover:text-forest-700"
+                      className="flex h-11 shrink-0 items-center gap-1.5 rounded-[0.5rem] px-2 text-[0.75rem] font-bold text-tinta-500 transition hover:bg-bersih-100 hover:text-forest-700"
                     >
                       <IkonPanah className="size-3.5" />
                       Lihat invoice
@@ -1314,9 +1284,9 @@ export function PortalKasir() {
                 {diproses.map((p) => (
                   <li
                     key={p.id}
-                    className="flex flex-col overflow-hidden rounded-[0.875rem] border border-bersih-200 bg-bersih-0 shadow-[0_1px_2px_rgb(22_19_15/0.04),0_8px_24px_-16px_rgb(22_19_15/0.25)]"
+                    className="flex flex-col overflow-hidden rounded-[0.875rem] border border-bersih-200 bg-bersih-0 p-3.5 shadow-[0_1px_2px_rgb(22_19_15/0.04),0_8px_24px_-16px_rgb(22_19_15/0.2)]"
                   >
-                    <div className="px-3.5 pt-3">
+                    <div>
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
                           <p className="min-w-0 truncate text-[1.25rem] font-extrabold leading-none tracking-[-0.02em] text-forest-900">
@@ -1326,8 +1296,8 @@ export function PortalKasir() {
                         <StatusKecil status={p.status} />
                       </div>
 
-                      <p className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem] leading-none text-tinta-700">
-                        <span className="inline-flex items-center gap-1 rounded-[0.375rem] bg-daun-100 px-2 py-1.5 font-extrabold leading-none text-forest-700">
+                      <p className="mt-2.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem] leading-none text-tinta-700">
+                        <span className="inline-flex items-center gap-1 rounded-[0.375rem] bg-daun-100 px-2 py-1 text-[0.75rem] font-extrabold leading-none text-forest-700">
                           <IkonMeja className="size-3.5" />
                           Meja {p.meja_nomor}
                         </span>
@@ -1350,11 +1320,11 @@ export function PortalKasir() {
                       </p>
                     </div>
 
-                    <div className="mx-3.5 mt-2.5 rounded-[0.625rem] bg-bersih-50 px-3 pb-2.5 pt-1">
-                      <ul className="divide-y divide-bersih-200">
+                    <div className="mt-3 border-y border-bersih-200/80 py-2">
+                      <ul className="space-y-2">
                         {p.items.map((i) => (
-                          <li key={i.id} className="flex items-start gap-2 py-2">
-                            <span className="mt-px grid size-6 shrink-0 place-items-center rounded-[0.25rem] bg-bersih-200 text-[0.6875rem] font-extrabold leading-none tabular-nums text-tinta-700">
+                          <li key={i.id} className="flex items-start gap-2">
+                            <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-[0.375rem] bg-bersih-100 text-[0.6875rem] font-extrabold leading-none tabular-nums text-tinta-700">
                               {i.jumlah}x
                             </span>
                             <div className="min-w-0 flex-1">
@@ -1376,7 +1346,7 @@ export function PortalKasir() {
                         ))}
                       </ul>
 
-                      <div className="mt-1 flex items-baseline justify-between gap-2 border-t border-bersih-200 pt-2">
+                      <div className="mt-2.5 flex items-baseline justify-between gap-2 pt-2">
                         <span className="flex items-center gap-1 text-[0.75rem] font-semibold tabular-nums text-tinta-500">
                           <IkonJam className="size-3" />
                           {sejak(p.created_at)}
@@ -1387,11 +1357,11 @@ export function PortalKasir() {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 px-3.5 pb-3 pt-1">
+                    <div className="mt-auto flex items-center justify-between gap-2 pt-2.5">
                       <button
                         type="button"
                         onClick={() => setInvoiceId(p.id)}
-                        className="flex h-11 shrink-0 items-center gap-1.5 rounded-[0.375rem] px-1 text-[0.75rem] font-bold text-tinta-500 transition hover:text-forest-700"
+                        className="flex h-11 shrink-0 items-center gap-1.5 rounded-[0.5rem] px-2 text-[0.75rem] font-bold text-tinta-500 transition hover:bg-bersih-100 hover:text-forest-700"
                       >
                         <IkonPanah className="size-3.5" />
                         Lihat invoice
@@ -1484,12 +1454,12 @@ export function PortalKasir() {
                     type="button"
                     onClick={() => setMejaPilih(aktif ? null : m.nomor)}
                     className={[
-                      "relative flex h-[4.25rem] w-full flex-col items-center justify-center rounded-[0.625rem] border-2 transition",
+                      "relative flex min-h-[5.25rem] w-full flex-col items-center justify-center rounded-[0.875rem] border p-2.5 transition",
                       aktif
-                        ? "border-forest-900 bg-forest-900 text-cream-50 shadow-[0_10px_24px_-14px_rgba(20,35,26,0.8)]"
+                        ? "border-forest-900 bg-forest-900 text-cream-50 shadow-[0_10px_24px_-14px_rgba(20,35,26,0.75)]"
                         : adaIsi
-                          ? "border-transparent bg-daun-100 text-tinta-900"
-                          : "border-transparent bg-bersih-0 text-tinta-500 shadow-[0_1px_2px_rgba(22,19,15,0.05)]",
+                          ? "border-forest-600/20 bg-daun-100/80 text-tinta-900 hover:bg-daun-100"
+                          : "border-bersih-200 bg-bersih-0 text-tinta-500 hover:bg-bersih-50",
                     ].join(" ")}
                   >
                     <span className="text-[1.375rem] font-extrabold leading-none">{m.nomor}</span>
