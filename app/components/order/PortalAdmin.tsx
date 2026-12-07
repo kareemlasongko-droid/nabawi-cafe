@@ -792,11 +792,11 @@ export function PortalAdmin({
                   <li
                     key={m.id}
                     className={[
-                      "group flex min-w-0 overflow-hidden rounded-[0.875rem] border bg-bersih-0 shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)]",
+                      "group flex min-w-0 items-start gap-3 overflow-hidden rounded-[0.875rem] border bg-bersih-0 p-3 shadow-[0_1px_2px_rgba(22,19,15,0.04),0_6px_16px_-10px_rgba(22,19,15,0.16)]",
                       m.tersedia ? "border-bersih-200" : "border-sela-200",
                     ].join(" ")}
                   >
-                    <div className="relative aspect-square w-20 shrink-0 overflow-hidden bg-daun-100 sm:w-32">
+                    <div className="relative aspect-square size-24 shrink-0 overflow-hidden rounded-[0.625rem] bg-daun-100 sm:size-28">
                       <span aria-hidden="true" className="absolute inset-0 grid place-items-center">
                         <IkonKategoriMenu kategoriId={m.kategori_id} className="size-12 text-forest-700/60" />
                       </span>
@@ -823,7 +823,7 @@ export function PortalAdmin({
                       )}
                     </div>
 
-                    <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-2.5 sm:p-3">
+                    <div className="flex min-h-24 min-w-0 flex-1 flex-col gap-1.5 sm:min-h-28">
                       <div className="flex items-start justify-between gap-2">
                         <h3 className={[
                           "line-clamp-2 min-w-0 text-[0.9375rem] font-extrabold leading-snug",

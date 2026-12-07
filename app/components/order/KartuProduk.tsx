@@ -83,13 +83,13 @@ export function KartuProduk({
   return (
     <li
       className={[
-        "group relative flex min-w-0 overflow-hidden rounded-[0.75rem] border bg-bersih-0 transition",
+        "group relative flex min-w-0 items-start gap-2.5 overflow-hidden rounded-[0.75rem] border bg-bersih-0 p-2.5 transition sm:gap-3 sm:p-3",
         tersedia ? "border-bersih-200" : "border-sela-200",
         "shadow-[0_1px_2px_rgb(22_19_15/0.04),0_8px_20px_-16px_rgb(22_19_15/0.3)]",
       ].join(" ")}
     >
       {/* Slot produk persegi dengan ikon sementara sampai foto asli tersedia. */}
-      <div className="relative aspect-square w-[5.25rem] shrink-0 overflow-hidden bg-daun-100 sm:w-24">
+      <div className="relative aspect-square size-[5.25rem] shrink-0 overflow-hidden rounded-[0.5rem] bg-daun-100 sm:size-24">
         <span aria-hidden="true" className="grid size-full place-items-center">
           <IkonKategori
             kategoriId={kategori_id}
@@ -120,7 +120,7 @@ export function KartuProduk({
       </div>
 
       {/* ── Isi ── */}
-      <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 p-2 sm:p-3">
+      <div className="flex min-h-[5.25rem] min-w-0 flex-1 flex-col justify-center gap-1 sm:min-h-24">
         <p className="line-clamp-2 text-[0.8125rem] font-bold leading-snug text-tinta-900">
           {nama}
         </p>

@@ -1206,12 +1206,12 @@ export function PortalPelanggan({
                             <li
                               key={m.id}
                               className={[
-                                "group relative flex min-w-0 overflow-hidden rounded-[0.875rem] border border-bersih-200/80 bg-bersih-0",
+                                "group relative flex min-w-0 items-start gap-3 overflow-hidden rounded-[0.875rem] border border-bersih-200/80 bg-bersih-0 p-3",
                                 "shadow-[0_1px_2px_rgb(22_19_15/0.04),0_10px_24px_-20px_rgb(22_19_15/0.35)]",
                                 habis ? "opacity-60" : "",
                               ].join(" ")}
                             >
-                              <div className="relative aspect-square w-24 shrink-0 overflow-hidden bg-bersih-100 sm:w-28">
+                              <div className="relative aspect-square size-24 shrink-0 overflow-hidden rounded-[0.625rem] bg-bersih-100 sm:size-28">
                                 <span aria-hidden="true" className="grid size-full place-items-center bg-daun-100">
                                   <IkonKategoriMenu
                                     kategoriId={m.kategori_id}
@@ -1227,7 +1227,7 @@ export function PortalPelanggan({
                                 )}
                               </div>
 
-                              <div className="flex min-w-0 flex-1 flex-col justify-center p-3">
+                              <div className="flex min-h-24 min-w-0 flex-1 flex-col justify-center sm:min-h-28">
                                 {m.rekomendasi === true && !habis && (
                                   <span className="mb-1 inline-flex w-fit items-center gap-1 rounded-full border border-sela-200 bg-sela-50 px-2 py-0.5 text-[0.6875rem] font-bold leading-none text-sela-800">
                                     <IkonBintang className="size-3" />

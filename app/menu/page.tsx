@@ -277,8 +277,8 @@ export default async function HalamanMenu() {
                         data-menu={m.id}
                         className="overflow-hidden rounded-[0.875rem] [contain-intrinsic-size:auto_132px] [content-visibility:auto]"
                       >
-                        <article className={["flex min-w-0 rounded-[0.875rem]", GAYA.kartu, m.tersedia ? "" : "opacity-75"].join(" ")}>
-                          <div className="relative aspect-square w-[5rem] shrink-0 overflow-hidden rounded-l-[0.875rem] bg-forest-950/10 sm:w-28">
+                        <article className={["flex min-w-0 items-start gap-2.5 rounded-[0.875rem] p-2.5 sm:gap-3 sm:p-3", GAYA.kartu, m.tersedia ? "" : "opacity-75"].join(" ")}>
+                          <div className="relative aspect-square size-24 shrink-0 overflow-hidden rounded-[0.625rem] bg-forest-950/10 sm:size-28">
                             <div aria-hidden="true" className="grid size-full place-items-center bg-cream-50/10">
                               <Ikon className="size-9 text-cream-50/85" />
                             </div>
@@ -290,7 +290,7 @@ export default async function HalamanMenu() {
                             )}
                           </div>
 
-                          <div className="flex min-w-0 flex-1 flex-col px-2.5 py-2 sm:px-3 sm:py-2.5">
+                          <div className="flex min-h-24 min-w-0 flex-1 flex-col sm:min-h-28">
                             <h3 className={`text-[0.8125rem] font-extrabold leading-[1.2] ${GAYA.teks}`}>
                               {m.rekomendasi === true && (
                                 <>
