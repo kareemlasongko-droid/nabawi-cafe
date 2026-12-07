@@ -53,6 +53,12 @@ export async function POST(req: Request) {
       pada signature yang salah akan menyembunyikan salah konfigurasi
       secret — dan itu justru yang paling sering terjadi saat pemasangan.
     */
+    console.warn("DOKU webhook rejected", {
+      alasan: cek.alasan,
+      clientId: req.headers.get("client-id") ?? "",
+      requestId: req.headers.get("request-id") ?? "",
+      requestTargetHeader: req.headers.get("request-target") ?? "",
+    });
     return NextResponse.json({ pesan: cek.alasan }, { status: 401 });
   }
 
@@ -70,6 +76,7 @@ export async function POST(req: Request) {
 
   const invoice = String(isi.order?.invoice_number ?? "").trim();
   const status = String(isi.transaction?.status ?? "").trim().toUpperCase();
+  console.info("DOKU webhook verified", { invoice, status });
 
   if (!invoice) {
     return NextResponse.json({ pesan: "Notifikasi tanpa invoice_number." }, { status: 400 });

@@ -645,6 +645,7 @@ export function PortalPelanggan({
         setPesananDiKasir(null);
         setMenungguBayar(dibuat);
       }
+      const lanjutBayarOnline = metode === "online";
       setMetode(null);
       setGalatBayar("");
       const ulang = await fetch(`/api/order/pesanan?sesi=${encodeURIComponent(sesi)}`, {
@@ -652,6 +653,9 @@ export function PortalPelanggan({
       });
       const uj = await ulang.json();
       if (Array.isArray(uj.pesanan)) setPesananSaya(uj.pesanan);
+      if (lanjutBayarOnline && dibuat.id > 0) {
+        await bayarOnline(dibuat.id);
+      }
     } catch {
       setPesanGalat(
         "Koneksi terputus. Pesanan belum terkirim dan keranjang tetap tersimpan. Coba lagi."
@@ -668,8 +672,9 @@ export function PortalPelanggan({
    * ada dan tamu masih bisa membayar tunai di kasir — menghapusnya akan
    * membuat data yang sudah diisi hilang karena gangguan pihak ketiga.
    */
-  async function bayarOnline() {
-    if (!menungguBayar || membuatInvoice) return;
+  async function bayarOnline(pesananIdTarget?: number) {
+    const idTarget = pesananIdTarget ?? menungguBayar?.id;
+    if (!idTarget || membuatInvoice) return;
     setMembuatInvoice(true);
     setGalatBayar("");
 
@@ -677,7 +682,7 @@ export function PortalPelanggan({
       const res = await fetch("/api/order/doku/invoice", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pesanan_id: menungguBayar.id, sesi }),
+        body: JSON.stringify({ pesanan_id: idTarget, sesi }),
       });
       const j = await res.json();
 
@@ -1008,7 +1013,7 @@ export function PortalPelanggan({
 
               <button
                 type="button"
-                onClick={bayarOnline}
+                onClick={() => void bayarOnline()}
                 disabled={membuatInvoice}
                 className="tombol-utama mt-3 h-12 w-full text-[0.875rem] active:scale-[0.99] disabled:opacity-45"
               >
