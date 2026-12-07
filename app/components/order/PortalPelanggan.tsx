@@ -284,7 +284,14 @@ export function PortalPelanggan({
           cache: "no-store",
         });
         const j = await res.json();
-        if (hidup && Array.isArray(j.pesanan)) setPesananSaya(j.pesanan);
+        if (hidup && Array.isArray(j.pesanan)) {
+          setPesananSaya(j.pesanan);
+          setMenungguBayar((cur) => {
+            if (!cur) return cur;
+            const terbaru = j.pesanan.find((x: { id: number; status_bayar?: string }) => x.id === cur.id);
+            return terbaru && terbaru.status_bayar !== "menunggu" ? null : cur;
+          });
+        }
       } catch {
         /* koneksi putus: status lama tetap ditampilkan, jangan kosongkan */
       }

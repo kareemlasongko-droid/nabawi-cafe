@@ -103,6 +103,26 @@ export function signatureDoku(opsi: {
   return { digest, signature, komponen };
 }
 
+/** Signature DOKU untuk permintaan GET (tanpa Digest karena tidak ada body). */
+export function signatureDokuGet(opsi: {
+  clientId: string;
+  requestId: string;
+  timestamp: string;
+  target: string;
+  secret: string;
+}): string {
+  const komponen = [
+    `Client-Id:${opsi.clientId}`,
+    `Request-Id:${opsi.requestId}`,
+    `Request-Timestamp:${opsi.timestamp}`,
+    `Request-Target:${opsi.target}`,
+  ].join("\n");
+  return (
+    "HMACSHA256=" +
+    createHmac("sha256", opsi.secret).update(komponen, "utf8").digest("base64")
+  );
+}
+
 /**
  * Verifikasi notifikasi masuk dari DOKU.
  *
@@ -266,6 +286,24 @@ export async function buatInvoice(opts: {
     return { ok: false, pesan: "DOKU tidak mengembalikan alamat pembayaran." };
   }
 
+  // Catat invoice pending agar sinkronisasi status (GET /orders/v1/status/:invoice)
+  // dapat memverifikasi pembayaran langsung ke DOKU jika webhook tertunda.
+  const catatPending = await db("pembayaran", {
+    method: "POST",
+    body: {
+      tagihan_id: opts.tagihan.id,
+      metode: "doku",
+      diterima: 0,
+      kembalian: 0,
+      gerbang: "doku",
+      status: "pending",
+      invoice_number: invoice,
+    },
+  });
+  if (!catatPending.ok) {
+    console.warn("DOKU pending payment log failed", catatPending.pesan);
+  }
+
   return { ok: true, url, invoice };
 }
 
@@ -320,7 +358,7 @@ export async function tandaiLunas(opts: {
   // 1. Catat pembayaran. Indeks unik (invoice_number, status) di database
   //    menjaga baris 'settlement' ganda tetap ditolak, jadi balapan dua
   //    notifikasi bersamaan tidak menghasilkan dua catatan.
-  await db("pembayaran", {
+  const catat = await db("pembayaran", {
     method: "POST",
     body: {
       tagihan_id: p.tagihan_id,
@@ -334,6 +372,9 @@ export async function tandaiLunas(opts: {
       payload: opts.payload,
     },
   });
+  if (!catat.ok) {
+    console.error("DOKU settlement payment insert failed", catat.pesan);
+  }
 
   // 2. Pesanan → lunas.
   const upd = await db("pesanan", {
@@ -413,4 +454,76 @@ export async function tandaiLunas(opts: {
   });
 
   return { ok: true, sudahLunas: false };
+}
+
+const STATUS_DOKU_LUNAS = new Set(["SUCCESS", "SETTLEMENT", "CAPTURE", "PAID"]);
+
+/**
+ * Sinkronkan status pembayaran online pesanan langsung ke API Status DOKU
+ * (`GET /orders/v1/status/{invoice_number}`). Aman dari pemalsuan karena
+ * diverifikasi server-to-server memakai Client-Id & Secret-Key.
+ */
+export async function sinkronStatusDokuPesanan(pesananId: number): Promise<boolean> {
+  if (!dokuSiap()) return false;
+
+  const pRes = await db<Pesanan[]>("pesanan", {
+    q: `select=id,status_bayar,tagihan_id&id=eq.${pesananId}&limit=1`,
+  });
+  if (!pRes.ok || !pRes.data[0]) return false;
+  const p = pRes.data[0];
+  if (p.status_bayar !== "menunggu" || !p.tagihan_id) return false;
+
+  const invRes = await db<{ invoice_number: string | null }[]>("pembayaran", {
+    q: `select=invoice_number&tagihan_id=eq.${p.tagihan_id}&gerbang=eq.doku&invoice_number=not.is.null&order=id.desc&limit=3`,
+  });
+  if (!invRes.ok || invRes.data.length === 0) return false;
+
+  for (const row of invRes.data) {
+    const invoice = (row.invoice_number ?? "").trim();
+    if (!invoice) continue;
+
+    const target = `/orders/v1/status/${encodeURIComponent(invoice)}`;
+    const requestId = crypto.randomUUID();
+    const timestamp = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+    const signature = signatureDokuGet({
+      clientId: ambilDokuClientId(),
+      requestId,
+      timestamp,
+      target,
+      secret: ambilDokuSecret(),
+    });
+
+    try {
+      const res = await fetch(`${BasisUrl()}${target}`, {
+        method: "GET",
+        headers: {
+          "Client-Id": ambilDokuClientId(),
+          "Request-Id": requestId,
+          "Request-Timestamp": timestamp,
+          Signature: signature,
+        },
+      });
+      if (!res.ok) continue;
+      const isi = (await res.json()) as {
+        transaction?: { status?: string; original_request_id?: string };
+        channel?: { id?: string };
+        service?: { id?: string };
+      };
+      const status = String(isi.transaction?.status ?? "").trim().toUpperCase();
+      if (!STATUS_DOKU_LUNAS.has(status)) continue;
+
+      const hasil = await tandaiLunas({
+        pesananId: p.id,
+        metode: isi.channel?.id ?? isi.service?.id ?? "doku",
+        referensi: isi.transaction?.original_request_id ?? null,
+        invoice,
+        payload: isi,
+        oleh: "doku",
+      });
+      if (hasil.ok) return true;
+    } catch {
+      /* abaikan gangguan jaringan sementara; polling berikutnya akan coba lagi */
+    }
+  }
+  return false;
 }

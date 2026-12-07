@@ -159,31 +159,40 @@ export async function GET(req: Request) {
   }
 
   const { db } = await import("@/app/lib/order/db");
-  const res = await db<
-    {
-      id: number;
-      sesi_id: string;
-      nomor: string;
-      status: string;
-      created_at: string;
-      total_item: number;
-      status_bayar: string;
-      kedaluwarsa_at: string | null;
-      tagihan_id: number | null;
-    }[]
-  >("pesanan", {
-    /*
-      `status_bayar` dan `kedaluwarsa_at` ikut dikirim: tanpa keduanya,
-      portal pelanggan menampilkan "Menunggu kasir" untuk pesanan yang
-      sebenarnya belum dibayar — dan tamu menunggu makanan yang belum
-      pernah masuk dapur.
-    */
-    q: `select=id,sesi_id,nomor,status,created_at,total_item,status_bayar,kedaluwarsa_at,tagihan_id&sesi_id=eq.${encodeURIComponent(sesi)}&order=created_at.desc&limit=40`,
-  });
+  const { dokuSiap, sinkronStatusDokuPesanan } = await import("@/app/lib/order/doku");
+  type BarisPesananPelanggan = {
+    id: number;
+    sesi_id: string;
+    nomor: string;
+    status: string;
+    created_at: string;
+    total_item: number;
+    status_bayar: string;
+    metode_bayar: string | null;
+    kedaluwarsa_at: string | null;
+    tagihan_id: number | null;
+  };
+  const qPesanan = `select=id,sesi_id,nomor,status,created_at,total_item,status_bayar,metode_bayar,kedaluwarsa_at,tagihan_id&sesi_id=eq.${encodeURIComponent(sesi)}&order=created_at.desc&limit=40`;
+  let res = await db<BarisPesananPelanggan[]>("pesanan", { q: qPesanan });
 
   if (!res.ok) {
     console.error("customer order list failed", res.pesan);
     return NextResponse.json({ pesan: "Riwayat pesanan sementara tidak dapat dimuat.", pesanan: [] }, { status: 503 });
+  }
+
+  if (dokuSiap()) {
+    const menungguOnline = res.data.filter(
+      (p) => p.status_bayar === "menunggu" && (p.metode_bayar === "online" || p.metode_bayar === "doku"),
+    );
+    if (menungguOnline.length > 0) {
+      const hasilSinkron = await Promise.all(
+        menungguOnline.map((p) => sinkronStatusDokuPesanan(p.id)),
+      );
+      if (hasilSinkron.some(Boolean)) {
+        const ulang = await db<BarisPesananPelanggan[]>("pesanan", { q: qPesanan });
+        if (ulang.ok) res = ulang;
+      }
+    }
   }
   /*
     Total tagihan ikut dikirim untuk pesanan yang menunggu bayar: portal
