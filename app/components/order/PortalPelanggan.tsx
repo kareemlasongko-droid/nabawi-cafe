@@ -77,6 +77,7 @@ type StatusPesananPelanggan = {
   total_item: number;
   /** 'menunggu' | 'lunas' | 'kedaluwarsa' | 'gagal' | 'dikembalikan' */
   status_bayar: string;
+  metode_bayar?: string | null;
   kedaluwarsa_at: string | null;
   /** Diisi server: total tagihan pesanan ini (untuk tombol bayar). */
   total?: number | null;
@@ -1072,6 +1073,15 @@ export function PortalPelanggan({
               </div>
             ) : (
               <>
+                {!menungguBayar && galatBayar && (
+                  <p
+                    role="alert"
+                    className="rounded-[0.625rem] border border-sela-200 bg-sela-50 px-3 py-2 text-[0.8125rem] font-semibold text-sela-800"
+                  >
+                    {galatBayar}
+                  </p>
+                )}
+
                 {pesananAktif.length > 0 && (
                   <div aria-live="polite">
                     <h2 className="mb-2 text-[0.75rem] font-bold uppercase tracking-[0.12em] text-tinta-500">
@@ -1079,7 +1089,13 @@ export function PortalPelanggan({
                     </h2>
                     <div className="space-y-2.5">
                       {pesananAktif.map((p) => (
-                        <KartuPesanan key={p.id} pesanan={p} sesi={p.sesi_id} />
+                        <KartuPesanan
+                          key={p.id}
+                          pesanan={p}
+                          sesi={p.sesi_id}
+                          onBayarOnline={(id) => void bayarOnline(id)}
+                          sedangBayar={membuatInvoice}
+                        />
                       ))}
                     </div>
                   </div>
@@ -1117,8 +1133,22 @@ export function PortalPelanggan({
                   </button>
                 </div>
                 <div className="space-y-2">
+                  {!menungguBayar && galatBayar && (
+                    <p
+                      role="alert"
+                      className="rounded-[0.625rem] border border-sela-200 bg-sela-50 px-3 py-2 text-[0.8125rem] font-semibold text-sela-800"
+                    >
+                      {galatBayar}
+                    </p>
+                  )}
                   {pesananAktif.map((p) => (
-                    <KartuPesanan key={p.id} pesanan={p} sesi={p.sesi_id} />
+                    <KartuPesanan
+                      key={p.id}
+                      pesanan={p}
+                      sesi={p.sesi_id}
+                      onBayarOnline={(id) => void bayarOnline(id)}
+                      sedangBayar={membuatInvoice}
+                    />
                   ))}
                 </div>
               </section>
@@ -1917,9 +1947,13 @@ export function PortalPelanggan({
 function KartuPesanan({
   pesanan: p,
   sesi,
+  onBayarOnline,
+  sedangBayar = false,
 }: {
   pesanan: StatusPesananPelanggan;
   sesi: string;
+  onBayarOnline?: (pesananId: number) => void;
+  sedangBayar?: boolean;
 }) {
   /*
     Pesanan yang belum lunas TIDAK boleh memakai label dapur. "Menunggu
@@ -1928,6 +1962,8 @@ function KartuPesanan({
     sumber keluhan "pesanan saya kok belum datang".
   */
   const belumLunas = p.status_bayar && p.status_bayar !== "lunas";
+  const perluBayarOnline =
+    p.status_bayar === "menunggu" && p.metode_bayar !== "tunai" && Boolean(onBayarOnline);
   const l = belumLunas
     ? (LABEL_BAYAR[p.status_bayar as StatusBayar] ?? {
         judul: "Menunggu pembayaran",
@@ -1953,6 +1989,7 @@ function KartuPesanan({
       </div>
       <p className="mt-0.5 text-[0.8125rem] leading-snug text-tinta-500">
         {l.detail} · {p.total_item} item
+        {typeof p.total === "number" && p.total > 0 ? ` · ${rupiah(p.total)}` : ""}
       </p>
       {/*
         Invoice tersedia untuk SETIAP pesanan, lunas atau belum, dan tetap
@@ -1960,12 +1997,24 @@ function KartuPesanan({
         pada satu momen setelah pembayaran. Tamu yang memilih bayar di
         kasir justru butuh dokumennya SEBELUM membayar.
       */}
-      <a
-        href={`/order/invoice/${p.id}?sesi=${encodeURIComponent(sesi)}`}
-        className="mt-1 inline-block text-[0.75rem] font-bold text-forest-700 underline"
-      >
-        Lihat invoice
-      </a>
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+        <a
+          href={`/order/invoice/${p.id}?sesi=${encodeURIComponent(sesi)}`}
+          className="inline-flex min-h-9 items-center text-[0.75rem] font-bold text-forest-700 underline underline-offset-4"
+        >
+          Lihat invoice
+        </a>
+        {perluBayarOnline && onBayarOnline && (
+          <button
+            type="button"
+            disabled={sedangBayar}
+            onClick={() => onBayarOnline(p.id)}
+            className="tombol-utama h-10 rounded-[0.5rem] px-3.5 text-[0.8125rem] font-bold disabled:opacity-50"
+          >
+            {sedangBayar ? "Menyiapkan…" : "Selesaikan pembayaran"}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
