@@ -322,6 +322,14 @@ export async function buatPesanan(masuk: {
   }
   let pesanan = pesananRes.data[0];
 
+  async function bersihkanGagal(tagihanId?: number) {
+    await db("item_pesanan", { method: "DELETE", q: `pesanan_id=eq.${pesanan.id}` });
+    await db("pesanan", { method: "DELETE", q: `id=eq.${pesanan.id}` });
+    if (tagihanId) {
+      await db("tagihan", { method: "DELETE", q: `id=eq.${tagihanId}` });
+    }
+  }
+
   /*
     6. TAGIHAN — dibuat SESUDAH pesanan ada.
 
@@ -335,7 +343,10 @@ export async function buatPesanan(masuk: {
     q: "select=*",
     body: { meja_id: m.id, status: "terbuka" },
   });
-  if (!tagihanBaru.ok) return { ok: false, pesan: tagihanBaru.pesan };
+  if (!tagihanBaru.ok) {
+    await bersihkanGagal();
+    return { ok: false, pesan: tagihanBaru.pesan };
+  }
   const tagihan = tagihanBaru.data[0];
 
   /*
@@ -362,7 +373,10 @@ export async function buatPesanan(masuk: {
     q: "select=*",
     body: itemFinal.map((i) => ({ ...i, pesanan_id: pesanan.id })),
   });
-  if (!itemRes.ok) return { ok: false, pesan: itemRes.pesan };
+  if (!itemRes.ok) {
+    await bersihkanGagal(tagihan.id);
+    return { ok: false, pesan: itemRes.pesan };
+  }
 
   // Tandai meja ada pesanan (kasir melihat denah meja terisi).
   await db("meja", {
@@ -373,7 +387,10 @@ export async function buatPesanan(masuk: {
 
   // 8. Hitung tagihan dari item yang baru disimpan.
   const hitung = await hitungTagihanPesanan(pesanan.id, tagihan.id);
-  if (!hitung.ok) return { ok: false, pesan: hitung.pesan };
+  if (!hitung.ok) {
+    await bersihkanGagal(tagihan.id);
+    return { ok: false, pesan: hitung.pesan };
+  }
 
   return {
     ok: true,
