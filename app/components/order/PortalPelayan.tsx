@@ -46,6 +46,7 @@ export function PortalPelayan() {
   const router = useRouter();
   const [keluarSibuk, setKeluarSibuk] = useState(false);
   const [siap, setSiap] = useState<Siap[]>([]);
+  const [memuat, setMemuat] = useState(true);
   const [galat, setGalat] = useState("");
   const [berhasilPada, setBerhasilPada] = useState<number | null>(null);
   const [memuatUlang, setMemuatUlang] = useState(false);
@@ -66,6 +67,8 @@ export function PortalPelayan() {
       setSiap(j.siap ?? []);
     } catch {
       setGalat("Koneksi terputus. Daftar tidak diperbarui.");
+    } finally {
+      setMemuat(false);
     }
   }, []);
 
@@ -162,11 +165,19 @@ export function PortalPelayan() {
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             <TombolKepala
+              onClick={() => void muatUlangManual()}
+              ikon={<IkonSegar className={`size-4 ${memuatUlang ? "animate-spin" : ""}`} />}
+              label="Segarkan"
+              judul="Muat ulang daftar pesanan"
+              hanyaIkon
+              className="size-11 justify-center px-0"
+            />
+            <TombolKepala
               onClick={() => setSuara((s) => !s)}
               aktif={suara}
               ikon={suara ? <IkonSuara className="size-4" /> : <IkonMatikanSuara className="size-4" />}
               label="Bunyi"
-              judul={suara ? "Matikan bunyi" : "Nyalakan bunyi"}
+              judul={suara ? "Matikan notifikasi bunyi" : "Nyalakan notifikasi bunyi"}
               hanyaIkon
               className="size-11 justify-center px-0"
             />
@@ -196,25 +207,34 @@ export function PortalPelayan() {
         sibuk={memuatUlang}
       />
 
-      <main className="mx-auto max-w-[34rem] px-4 pt-4">
-        {urutSiap.length === 0 ? (
+      <main className="mx-auto max-w-[34rem] px-4 pt-5">
+        {memuat ? (
+          <div className="space-y-3" aria-busy="true" aria-label="Memuat antrean antar">
+            {[1, 2].map((i) => (
+              <div
+                key={i}
+                className="h-40 animate-pulse rounded-2xl border border-bersih-200 bg-bersih-0"
+              />
+            ))}
+          </div>
+        ) : urutSiap.length === 0 ? (
         <Kosong
-          judul="Semua pesanan sudah diantar"
-          isi="Pesanan baru akan muncul otomatis di sini begitu dapur selesai menyiapkan."
+          judul="Belum ada pesanan siap antar"
+          isi="Pesanan yang sudah selesai disiapkan dapur akan muncul otomatis di sini."
         />
       ) : (
         <>
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h1 className="flex items-center gap-2 text-[0.875rem] font-extrabold text-tinta-900">
-              Siap diantar
-              <span className="rounded-full bg-forest-900 px-2 py-0.5 text-[0.6875rem] font-bold tabular-nums text-cream-50">
+            <h1 className="flex items-center gap-2 text-base font-extrabold tracking-[-0.01em] text-tinta-900">
+              Antrean antar
+              <span className="rounded-full bg-forest-900 px-2.5 py-0.5 text-xs font-bold tabular-nums text-cream-50">
                 {urutSiap.length}
               </span>
             </h1>
-            <p className="text-[0.75rem] text-tinta-500">Terlama di atas</p>
+            <p className="text-xs font-medium text-tinta-500">Paling lama di atas</p>
           </div>
 
-          <ul className="space-y-2.5">
+          <ul className="space-y-3">
             {urutSiap.map((p, i) => {
               const menit = Math.floor(
                 (sekarang - new Date(p.siap_at ?? p.created_at).getTime()) / 60000
@@ -226,33 +246,33 @@ export function PortalPelayan() {
                     type="button"
                     onClick={() => sudahDiantar(p.id)}
                     className={[
-                      "flex w-full flex-col gap-2.5 rounded-[0.875rem] border p-3.5 text-left transition active:scale-[0.995]",
+                      "group flex w-full flex-col gap-3 rounded-2xl border p-4 text-left transition active:scale-[0.99]",
                       terlama
-                        ? "border-sela-200 bg-sela-50/45 shadow-[0_8px_24px_-16px_rgb(201_80_10/0.35)]"
-                        : "border-bersih-200 bg-bersih-0 shadow-[0_1px_2px_rgb(22_19_15/0.04)]",
+                        ? "border-sela-300 bg-sela-50/40"
+                        : "border-bersih-200 bg-bersih-0 hover:border-bersih-300",
                     ].join(" ")}
                   >
-                    <span className="flex items-start justify-between gap-2">
+                    <span className="flex items-start justify-between gap-3">
                       <span className="min-w-0">
-                        <span className="flex flex-wrap items-center gap-1.5">
-                          <span className="inline-flex items-center gap-1 rounded-full bg-daun-100 px-2 py-0.5 text-[0.6875rem] font-extrabold text-forest-700">
-                            <IkonMeja className="size-3" />
+                        <span className="flex items-center gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-lg font-extrabold tracking-[-0.02em] text-forest-950">
+                            <IkonMeja className="size-4 text-forest-700" />
                             Meja {p.meja_nomor}
                           </span>
-                          {p.nama_pemesan && (
-                            <span className="truncate text-[0.75rem] font-semibold text-tinta-700">
-                              {p.nama_pemesan}
-                            </span>
-                          )}
+                          <span className="font-mono text-xs font-semibold text-tinta-400">
+                            #{p.nomor}
+                          </span>
                         </span>
-                        <span className="mt-1.5 block truncate font-mono text-[1.125rem] font-extrabold leading-none text-forest-900">
-                          #{p.nomor}
-                        </span>
+                        {p.nama_pemesan && (
+                          <span className="mt-0.5 block truncate text-xs font-semibold text-tinta-600">
+                            Atas nama {p.nama_pemesan}
+                          </span>
+                        )}
                       </span>
 
                       <span
                         className={[
-                          "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.75rem] font-bold tabular-nums",
+                          "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold tabular-nums",
                           terlama
                             ? "bg-sela-700 text-white"
                             : "bg-bersih-100 text-tinta-700",
@@ -263,11 +283,22 @@ export function PortalPelayan() {
                       </span>
                     </span>
 
-                    <span className="line-clamp-2 block text-[0.875rem] font-medium leading-snug text-tinta-700">
-                      {p.items.map((x) => `${x.jumlah}× ${x.nama_saat_pesan}`).join(", ") || `#${p.nomor}`}
+                    <span className="block space-y-1 border-t border-bersih-100 pt-2.5">
+                      {p.items.length > 0 ? (
+                        p.items.map((x) => (
+                          <span key={x.id} className="flex items-baseline gap-2 text-sm text-tinta-800">
+                            <span className="shrink-0 font-bold tabular-nums text-forest-800">
+                              {x.jumlah}×
+                            </span>
+                            <span className="font-medium">{x.nama_saat_pesan}</span>
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-sm font-medium text-tinta-600">Pesanan #{p.nomor}</span>
+                      )}
                     </span>
 
-                    <span className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[0.625rem] bg-forest-900 px-3 py-2 text-[0.875rem] font-extrabold text-cream-50">
+                    <span className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-forest-900 px-3 py-2 text-sm font-extrabold text-cream-50 transition-colors group-hover:bg-forest-800">
                       <IkonCentang className="size-[1.125rem]" />
                       Sudah diantar
                     </span>
@@ -280,8 +311,8 @@ export function PortalPelayan() {
       )}
       </main>
 
-      <p className="mx-auto mt-5 max-w-[34rem] px-4 text-center text-[0.75rem] leading-relaxed text-tinta-500">
-        Ketuk kartu pesanan setelah hidangan tiba di meja.
+      <p className="mx-auto mt-6 max-w-[34rem] px-4 text-center text-xs leading-relaxed text-tinta-500">
+        Ketuk kartu pesanan setelah seluruh hidangan diserahkan ke meja tamu.
       </p>
     </div>
   );
